@@ -30,10 +30,13 @@
           'a personal terminal on the internet.\n' +
           'everything here is a fake filesystem, except the site itself.\n' +
           '\n' +
+          'main project: outrunmc.com\n' +
+          '\n' +
           'start with:\n' +
           '  ls\n' +
-          '  cd site\n' +
-          '  tree\n' +
+          '  cd projects/outrunmc\n' +
+          '  cat projects/outrunmc/README.md\n' +
+          '  links\n' +
           '\n' +
           'the files in ~/site are the real ones this page is made of.\n',
 
@@ -75,18 +78,7 @@
           'README.md':
             'projects\n' +
             '\n' +
-            'one directory per project. most of them are placeholders\n' +
-            'waiting to be filled in.\n',
-
-          'dummy-01': {
-            'README.md': '# dummy-01\n\nplaceholder project.\n\nnothing to see yet.\n',
-            'main.py': '# dummy-01\n\nprint("hello from dummy-01")\n'
-          },
-
-          'dummy-02': {
-            'README.md': '# dummy-02\n\nplaceholder project.\n\nnothing to see yet.\n',
-            'notes.txt': 'scratch notes for dummy-02.\n'
-          },
+            'one directory per project.\n',
 
           zerozero: {
             'README.md':
@@ -99,26 +91,35 @@
               '  ls ~/site\n'
           },
 
-          archive: {
-            'old-01': {
-              'README.md': '# old-01\n\narchived. kept for no good reason.\n'
-            },
-            'old-02': {
-              'README.md': '# old-02\n\narchived. kept for no good reason.\n'
-            }
+          outrunmc: {
+            'README.md':
+              'outrunmc.com\n' +
+              '\n' +
+              'a minecraft survival challenge. one player, one world, one way out.\n' +
+              'escape the confined world before the Overseer catches you.\n' +
+              '\n' +
+              'join:\n' +
+              '  play.outrunmc.com\n' +
+              '\n' +
+              'modes: quick / live / practice / co-op\n' +
+              'java 1.21.11+\n' +
+              '\n' +
+              'streams:\n' +
+              '  twitch.tv/outrunmc\n'
           }
         },
 
         notes: {
           'ideas.md':
-            '- fake filesystem for projects\n' +
-            '- guestbook, maybe\n' +
+            '- outrunmc.com is the main project\n' +
+            '- zerozero.lol is this terminal site\n' +
             '- keep it ugly on purpose\n',
           '2026-12-13.md':
             '13 dec 2026\n' +
             '\n' +
-            'domain zerozero.lol. still not registered.\n' +
-            'soon.\n'
+            'domain zerozero.lol. researched, not yet registered.\n' +
+            'outrunmc.com added to projects.\n' +
+            'dummy projects removed.\n'
         }
       }
     }
@@ -534,6 +535,8 @@
         '',
         'i like making things, learning how they work, and occasionally getting carried away with side projects.',
         '',
+        'main project: outrunmc.com — a minecraft survival challenge.',
+        '',
         '<span class="dim">mail </span> L00OL@icloud.com',
         '<span class="dim">site </span> zerozero.lol'
       ];
@@ -542,11 +545,14 @@
     links() {
       return [
         '<span class="dim">OUTRUN </span>  ' + link('https://outrunmc.com/', 'outrunmc.com'),
+        '<span class="dim">server </span>  play.outrunmc.com',
         '<span class="dim">github </span>  ' + link('https://github.com/zL00OL', 'github.com/zL00OL'),
         '<span class="dim">spotify</span>  ' + link('https://open.spotify.com/user/31oyorup3xvodopb4nw5evoa6qme', 'open.spotify.com/user/31oyorup3xvodopb4nw5evoa6qme'),
-        '<span class="dim">twitch </span>  ' + link('https://www.twitch.tv/l00olive', 'twitch.tv/l00olive'),
         '<span class="dim">twitch </span>  ' + link('https://www.twitch.tv/outrunmc', 'twitch.tv/outrunmc'),
+        '<span class="dim">twitch </span>  ' + link('https://www.twitch.tv/l00olive', 'twitch.tv/l00olive'),
+        '<span class="dim">youtube</span>  ' + link('https://www.youtube.com/@OUTRUNmc', 'youtube.com/@OUTRUNmc'),
         '<span class="dim">youtube</span>  ' + link('https://www.youtube.com/@L00OLcrafts', 'youtube.com/@L00OLcrafts'),
+        '<span class="dim">discord </span>  ' + link('https://discord.gg/Dz5XNrkBWA', 'discord.gg/Dz5XNrkBWA'),
         '<span class="dim">email </span>  ' + link('mailto:L00OL@icloud.com', 'L00OL@icloud.com')
       ];
     },
