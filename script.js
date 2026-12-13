@@ -934,9 +934,9 @@
 
     const style = getComputedStyle(terminalEl);
     const fontSize = parseFloat(style.fontSize) || 14;
-    const cellW = charWidth;
+    const snakeCellW = charWidth * 1.6; // room for glyph + space
     const cellH = rowHeight;
-    const cols = Math.max(6, Math.floor(width / cellW));
+    const cols = Math.max(6, Math.floor(width / snakeCellW));
     const playRows = Math.max(6, Math.floor(height / cellH));
 
     const snakeBody = [
@@ -949,7 +949,7 @@
     let food = { x: 0, y: 0 };
     let score = 0;
     let gameOver = false;
-    let speed = 70;
+    let speed = 50;
 
     function placeFood() {
       let pos;
@@ -980,7 +980,7 @@
       ctx.textBaseline = 'middle';
       ctx.fillText(
         '@ ',
-        food.x * cellW,
+        food.x * snakeCellW,
         food.y * cellH + cellH / 2
       );
 
@@ -992,7 +992,7 @@
         ctx.textBaseline = 'middle';
         ctx.fillText(
           snakeGlyphs[i % snakeGlyphs.length] + ' ',
-          seg.x * cellW,
+          seg.x * snakeCellW,
           seg.y * cellH + cellH / 2
         );
       });
@@ -1090,7 +1090,7 @@
       last = now;
       lag += dt;
 
-      const verticalScale = cellH / cellW;
+      const verticalScale = cellH / snakeCellW;
       const currentDelay = (dir.y !== 0) ? speed * verticalScale : speed;
 
       while (lag >= currentDelay) {
