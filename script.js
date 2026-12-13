@@ -402,7 +402,7 @@
         '  <span class="a">cd</span> <span class="dim">&lt;dir&gt;</span>   <span class="dim">change directory</span>',
         '  <span class="a">pwd</span>        <span class="dim">print working directory</span>',
         '  <span class="a">cat</span> <span class="dim">&lt;file&gt;</span> <span class="dim">print a file</span>',
-        '  <span class="a">grep</span> <pattern> <file> <span class="dim">search in file</span>',
+        '  <span class="a">grep</span> <pattern> <file>  <span class="dim">search in file</span>',
         '  <span class="a">tree</span> <span class="dim">[dir]</span> <span class="dim">show the file tree</span>',
         '',
         '<span class="dim">general</span>',
