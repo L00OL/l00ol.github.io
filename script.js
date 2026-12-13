@@ -106,6 +106,15 @@
               '\n' +
               'streams:\n' +
               '  twitch.tv/outrunmc\n'
+          },
+
+          'imac-linux': {
+            'README.md':
+              'github.com/zL00OL/imac-linux\n' +
+              '\n' +
+              'linux on imac.\n' +
+              '\n' +
+              'source: github.com/zL00OL/imac-linux\n'
           }
         },
 
@@ -544,6 +553,7 @@
       return [
         '<span class="dim">OUTRUN </span>  ' + link('https://outrunmc.com/', 'outrunmc.com'),
         '<span class="dim">server </span>  play.outrunmc.com',
+        '<span class="dim">imac-linux </span> ' + link('https://github.com/zL00OL/imac-linux', 'github.com/zL00OL/imac-linux'),
         '<span class="dim">github </span>  ' + link('https://github.com/zL00OL', 'github.com/zL00OL'),
         '<span class="dim">spotify</span>  ' + link('https://open.spotify.com/user/31oyorup3xvodopb4nw5evoa6qme', 'open.spotify.com/user/31oyorup3xvodopb4nw5evoa6qme'),
         '<span class="dim">twitch </span>  ' + link('https://www.twitch.tv/outrunmc', 'twitch.tv/outrunmc'),
