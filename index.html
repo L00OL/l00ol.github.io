@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <title>zerozero.lol</title>
+  <link rel="stylesheet" href="style.css?v=20">
+</head>
+<body>
+  <canvas id="backdrop" class="backdrop" aria-hidden="true"></canvas>
+  <main class="terminal">
+    <header class="titlebar">
+      <span class="title">zerozero.lol</span>
+    </header>
+    <div id="screen" class="screen">
+      <div id="viewport" class="viewport"></div>
+    </div>
+    <form id="form" class="prompt-line" autocomplete="off">
+      <label class="prompt" for="cmd">lol@zerozero:~$</label>
+      <input id="cmd" name="cmd" type="text" spellcheck="false" autocapitalize="off" autofocus>
+    </form>
+    <div id="crt" class="crt" aria-hidden="true">
+      <span class="crt-beam"></span>
+    </div>
+  </main>
+  <div id="fade" class="fade"></div>
+  <script src="script.js?v=20"></script>
+</body>
+</html>

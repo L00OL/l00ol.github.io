@@ -1,0 +1,295 @@
+:root {
+  --bg: #0a0a0a;
+  --term: #000;
+  --fg: #d6d6d6;
+  --dim: #6a6a6a;
+  --line: #1c1c1c;
+  --accent: #6366f1;
+  --font: 14px;
+  --row: 22px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 48px;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: var(--font);
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 2.4s ease-out;
+}
+
+.backdrop.on {
+  opacity: 1;
+}
+
+.terminal {
+  position: relative;
+  z-index: 1;
+  width: min(900px, 100%);
+  height: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--term);
+  border: 1px solid #262626;
+  border-radius: 6px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.titlebar {
+  position: relative;
+  flex: 0 0 auto;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  color: var(--dim);
+  border-bottom: 1px solid var(--line);
+  user-select: none;
+}
+
+.screen {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding: 14px 18px 4px;
+  font-size: var(--font);
+  line-height: var(--row);
+  touch-action: none;
+}
+
+.matrix-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: block;
+}
+
+.terminal.matrix .prompt-line {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.row {
+  min-height: var(--row);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.prompt-line {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 0;
+  padding: 10px 18px 10px;
+  border-top: 1px solid var(--line);
+}
+
+.separator {
+  flex: 0 0 auto;
+  height: 1px;
+  background: var(--line);
+  margin: 8px 18px 0;
+}
+
+.prompt {
+  flex: 0 0 auto;
+  color: var(--accent);
+  user-select: none;
+  white-space: pre;
+}
+
+#cmd {
+  flex: 1 1 120px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  outline: none;
+  color: inherit;
+  font: inherit;
+  caret-color: var(--accent);
+}
+
+.a,
+.p {
+  color: var(--accent);
+}
+
+.dim {
+  color: var(--dim);
+}
+
+.row a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.row a:hover {
+  text-decoration: underline;
+}
+
+::selection {
+  background: var(--accent);
+  color: #000;
+}
+
+@media (max-width: 700px) {
+  :root {
+    --font: 16px;
+    --row: 24px;
+  }
+
+  body {
+    padding: 10px;
+  }
+
+  .terminal {
+    border-radius: 4px;
+  }
+}
+
+/* rm -rf / */
+
+.terminal.breaking {
+  border-color: #f43f5e;
+  animation: shake 0.16s steps(2) infinite;
+}
+
+.terminal.breaking .titlebar {
+  color: #f43f5e;
+  border-bottom-color: #f43f5e;
+}
+
+.terminal.breaking .prompt,
+.terminal.breaking .p,
+.terminal.breaking .a {
+  color: #f43f5e;
+}
+
+.terminal.melt .row {
+  animation: flicker 0.42s steps(2) infinite;
+}
+
+.terminal.melt .prompt-line {
+  opacity: 0.55;
+}
+
+.terminal.melt-2 {
+  filter: contrast(1.6) brightness(1.1);
+}
+
+.terminal.melt-2 .row {
+  animation-duration: 0.16s;
+}
+
+.fade {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.2s linear;
+}
+
+.fade.on {
+  opacity: 1;
+}
+
+/* CRT power-on */
+
+.crt {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #000;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: crt-fade 300ms linear 780ms forwards;
+}
+
+.crt-beam {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 10px 2px rgba(255, 255, 255, 0.9),
+    0 0 36px 12px rgba(99, 102, 241, 0.45);
+  animation: crt-on 820ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+@keyframes crt-on {
+  0%   { width: 3px; height: 3px; border-radius: 50%; opacity: 0; }
+  10%  { opacity: 1; }
+  22%  { width: 9px; height: 9px; border-radius: 50%; }
+  48%  { width: 100%; height: 2px; border-radius: 1px; }
+  64%  { width: 100%; height: 2px; border-radius: 1px; }
+  100% { width: 100%; height: 100%; border-radius: 0; }
+}
+
+@keyframes crt-fade {
+  to { opacity: 0; }
+}
+
+@keyframes shake {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(-1px, 1px); }
+  50% { transform: translate(1px, -1px); }
+  75% { transform: translate(-1px, -1px); }
+  100% { transform: translate(1px, 1px); }
+}
+
+@keyframes flicker {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .terminal.breaking,
+  .terminal.melt .row {
+    animation: none;
+  }
+
+  .crt {
+    display: none;
+  }
+
+  .backdrop {
+    transition: none;
+  }
+}

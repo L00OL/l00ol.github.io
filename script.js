@@ -1,0 +1,1180 @@
+(() => {
+  const screen = document.getElementById('screen');
+  const viewport = document.getElementById('viewport');
+  const form = document.getElementById('form');
+  const input = document.getElementById('cmd');
+  const promptLabel = document.querySelector('.prompt');
+  const fade = document.getElementById('fade');
+
+  const HOME = '/home/lol';
+  const ROW_HEIGHT = 22;
+  const MAX_BUFFER = 4000;
+  const START = Date.now();
+
+  const ART = [
+    '  ╦   ╔═╗ ╔═╗ ╔═╗ ╦',
+    '  ║   ║║║ ║║║ ║ ║ ║',
+    '  ╩═╝ ╚═╝ ╚═╝ ╚═╝ ╩═╝'
+  ];
+
+  /* ------------------------------------------------------------------ *
+   * Filesystem                                                         *
+   * An object is a directory, a string is a file. Add or edit freely.  *
+   * ------------------------------------------------------------------ */
+  const FS = {
+    home: {
+      lol: {
+        'README.md':
+          'zerozero.lol\n' +
+          '\n' +
+          'a personal terminal on the internet.\n' +
+          'everything here is a fake filesystem, except the site itself.\n' +
+          '\n' +
+          'start with:\n' +
+          '  ls\n' +
+          '  cd site\n' +
+          '  tree\n' +
+          '\n' +
+          'the files in ~/site are the real ones this page is made of.\n',
+
+        '.bashrc':
+          "export PS1='\\u@\\h:\\w\\$ '\n" +
+          "export EDITOR=nano\n" +
+          "alias ll='ls -a'\n",
+
+        '.config': {
+          'terminal.toml':
+            'theme = "black-indigo"\n' +
+            'font = "monospace 14"\n' +
+            'prompt = "lol@zerozero"\n'
+        },
+
+        site: {
+          'README.md':
+            'the real files served for zerozero.lol.\n' +
+            '\n' +
+            'try:\n' +
+            '  cat index.html\n' +
+            '  cat style.css\n' +
+            '  cat script.js\n',
+          'index.html': source('index.html'),
+          'style.css': source('style.css'),
+          'script.js': source('script.js')
+        },
+
+        '.vault': {
+          'flag.txt':
+            'flag{thr33_z3r0s}\n' +
+            '\n' +
+            'you found the vault.\n' +
+            'there is no prize, only the satisfaction\n' +
+            'of typing ls -a like a real one.\n'
+        },
+
+        projects: {
+          'README.md':
+            'projects\n' +
+            '\n' +
+            'one directory per project. most of them are placeholders\n' +
+            'waiting to be filled in.\n',
+
+          'dummy-01': {
+            'README.md': '# dummy-01\n\nplaceholder project.\n\nnothing to see yet.\n',
+            'main.py': '# dummy-01\n\nprint("hello from dummy-01")\n'
+          },
+
+          'dummy-02': {
+            'README.md': '# dummy-02\n\nplaceholder project.\n\nnothing to see yet.\n',
+            'notes.txt': 'scratch notes for dummy-02.\n'
+          },
+
+          zerozero: {
+            'README.md':
+              'zerozero.lol\n' +
+              '\n' +
+              'this site. a terminal that pretends to be a filesystem\n' +
+              'that pretends to be a website.\n' +
+              '\n' +
+              'the actual source files live in ~/site:\n' +
+              '  ls ~/site\n'
+          },
+
+          archive: {
+            'old-01': {
+              'README.md': '# old-01\n\narchived. kept for no good reason.\n'
+            },
+            'old-02': {
+              'README.md': '# old-02\n\narchived. kept for no good reason.\n'
+            }
+          }
+        },
+
+        notes: {
+          'ideas.md':
+            '- fake filesystem for projects\n' +
+            '- guestbook, maybe\n' +
+            '- keep it ugly on purpose\n',
+          '2026-12-13.md':
+            '13 dec 2026\n' +
+            '\n' +
+            'domain zerozero.lol. still not registered.\n' +
+            'soon.\n'
+        }
+      }
+    }
+  };
+
+  /* ------------------------------------------------------------------ *
+   * Helpers                                                            *
+   * ------------------------------------------------------------------ */
+
+  const esc = (text) =>
+    String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  const link = (href, label) =>
+    `<a href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+
+  function source(path) {
+    return async () => {
+      try {
+        const response = await fetch(path, { cache: 'no-store' });
+        if (!response.ok) return null;
+        return await response.text();
+      } catch {
+        return null;
+      }
+    };
+  }
+
+  function browserName() {
+    const ua = navigator.userAgent;
+    const tests = [
+      [/Edg\/(\d+)/, 'Edge'],
+      [/OPR\/(\d+)/, 'Opera'],
+      [/SamsungBrowser\/(\d+)/, 'Samsung Internet'],
+      [/FxiOS\/(\d+)/, 'Firefox'],
+      [/Firefox\/(\d+)/, 'Firefox'],
+      [/CriOS\/(\d+)/, 'Chrome'],
+      [/Chrome\/(\d+)/, 'Chrome'],
+      [/Version\/(\d+).*Safari/, 'Safari']
+    ];
+
+    for (const [pattern, name] of tests) {
+      const match = ua.match(pattern);
+      if (match) return `${name} ${match[1]}`;
+    }
+
+    return 'unknown browser';
+  }
+
+  function uptime() {
+    const total = Math.floor((Date.now() - START) / 1000);
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+
+    if (h) return `${h}h ${m}m ${s}s`;
+    if (m) return `${m}m ${s}s`;
+    return `${s}s`;
+  }
+
+  function actualFont() {
+    const style = getComputedStyle(screen);
+    const stack = style.fontFamily || 'monospace';
+    const family = stack.split(',')[0].replace(/["']/g, '').trim() || 'monospace';
+    return `${family} ${style.fontSize}`;
+  }
+
+  const msg = (text) => `<span class="dim">${esc(text)}</span>`;
+
+  const isDir = (node) => node !== null && typeof node === 'object';
+
+  const byName = (a, b) => a.localeCompare(b);
+
+  function lookup(path) {
+    if (path === '/') return FS;
+    let node = FS;
+    for (const part of path.split('/').filter(Boolean)) {
+      if (!isDir(node)) return null;
+      node = node[part];
+      if (node === undefined) return null;
+    }
+    return node;
+  }
+
+  function resolvePath(raw) {
+    let path = raw;
+    if (path === '~' || path.startsWith('~/')) path = HOME + path.slice(1);
+    const base = path.startsWith('/') ? '' : cwd;
+    const parts = [];
+
+    for (const part of (base + '/' + path).split('/')) {
+      if (!part || part === '.') continue;
+      if (part === '..') parts.pop();
+      else parts.push(part);
+    }
+
+    return '/' + parts.join('/');
+  }
+
+  function displayPath(path) {
+    if (path === HOME) return '~';
+    if (path.startsWith(HOME + '/')) return '~' + path.slice(HOME.length);
+    return path;
+  }
+
+  function promptText() {
+    if (cwd === HOME) return 'lol@zerozero:~$ ';
+    if (cwd.startsWith(HOME + '/')) return `lol@zerozero:~${cwd.slice(HOME.length)}$ `;
+    return `lol@zerozero:${cwd}$ `;
+  }
+
+  function syncPrompt() {
+    promptLabel.textContent = promptText();
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Output buffer — a fixed number of rows, oldest lines fall off      *
+   * ------------------------------------------------------------------ */
+
+  let cwd = HOME;
+  let rows = [];
+  let maxRows = 0;
+  let maxChars = 80;
+  let charWidth = 8.4;
+  let screenHeight = 0;
+  let rowHeight = ROW_HEIGHT;
+  let offset = 0;
+  let history = [];
+  let index = 0;
+  let draft = '';
+  let busy = false;
+  let matrixRunning = false;
+  let konami = [];
+
+  function probeCharWidth() {
+    const probe = document.createElement('span');
+    probe.textContent = 'x'.repeat(40);
+    probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;';
+    screen.appendChild(probe);
+    charWidth = probe.getBoundingClientRect().width / 40 || 8.4;
+    probe.remove();
+  }
+
+  function measure() {
+    probeCharWidth();
+
+    const style = getComputedStyle(screen);
+    const innerWidth =
+      screen.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const innerHeight =
+      screen.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+
+    maxChars = Math.max(20, Math.floor(innerWidth / charWidth));
+    rowHeight = parseFloat(style.lineHeight) || ROW_HEIGHT;
+    screenHeight = innerHeight;
+    maxRows = Math.max(3, Math.floor(innerHeight / rowHeight));
+
+    render();
+  }
+
+  function paint(view) {
+    viewport.innerHTML = view.map((row) => `<div class="row">${row}</div>`).join('');
+  }
+
+  function render() {
+    const maxOffset = Math.max(0, rows.length - maxRows);
+    offset = Math.min(Math.max(0, offset), maxOffset);
+
+    const end = rows.length - offset;
+    const atTop = end <= maxRows;
+    const view = atTop ? rows.slice(0, maxRows) : rows.slice(end - maxRows, end);
+
+    paint(view);
+
+    if (viewport.getBoundingClientRect().height <= screenHeight + 0.5) return;
+
+    // Find the largest window that still fits, dropping from the bottom
+    // when the view is anchored to the top, and from the top otherwise.
+    let low = 1;
+    let high = view.length - 1;
+    let best = view.length - 1;
+
+    while (low <= high) {
+      const drop = (low + high) >> 1;
+      const candidate = atTop ? view.slice(0, view.length - drop) : view.slice(drop);
+
+      paint(candidate);
+
+      if (viewport.getBoundingClientRect().height <= screenHeight + 0.5) {
+        best = drop;
+        high = drop - 1;
+      } else {
+        low = drop + 1;
+      }
+    }
+
+    paint(atTop ? view.slice(0, view.length - best) : view.slice(best));
+  }
+
+  function write(...lines) {
+    for (const line of lines.flat()) rows.push(line);
+    if (rows.length > MAX_BUFFER) rows = rows.slice(-MAX_BUFFER);
+    offset = 0;
+    render();
+  }
+
+  function scrollBy(amount) {
+    offset += amount;
+    render();
+  }
+
+  function scrollToBottom() {
+    offset = 0;
+    render();
+  }
+
+  function columns(items) {
+    const gap = 2;
+    const width = Math.max(...items.map((item) => item.width)) + gap;
+    const count = Math.max(1, Math.floor((maxChars + gap) / width));
+    const out = [];
+
+    for (let start = 0; start < items.length; start += count) {
+      const slice = items.slice(start, start + count);
+      let line = '';
+
+      slice.forEach((item, i) => {
+        line += item.html;
+        if (i < slice.length - 1) line += ' '.repeat(width - item.width);
+      });
+
+      out.push(line);
+    }
+
+    return out;
+  }
+
+  function treeLines(node, prefix) {
+    const names = Object.keys(node).filter((name) => !name.startsWith('.')).sort(byName);
+    const out = [];
+
+    names.forEach((name, i) => {
+      const last = i === names.length - 1;
+      const dir = isDir(node[name]);
+      const branch = last ? '└── ' : '├── ';
+      const label = dir ? `<span class="a">${esc(name)}/</span>` : `<span class="dim">${esc(name)}</span>`;
+
+      out.push(prefix + branch + label);
+
+      if (dir) out.push(...treeLines(node[name], prefix + (last ? '    ' : '│   ')));
+    });
+
+    return out;
+  }
+
+  function commonPrefix(list) {
+    return list.reduce((prefix, item) => {
+      let i = 0;
+      while (i < prefix.length && i < item.length && prefix[i] === item[i]) i++;
+      return prefix.slice(0, i);
+    });
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Commands                                                           *
+   * ------------------------------------------------------------------ */
+
+  const COMMANDS = {
+    help() {
+      return [
+        '<span class="dim">filesystem</span>',
+        '  <span class="a">ls</span> <span class="dim">[-a]</span>    <span class="dim">list files</span>',
+        '  <span class="a">cd</span> <span class="dim">&lt;dir&gt;</span>   <span class="dim">change directory</span>',
+        '  <span class="a">pwd</span>        <span class="dim">print working directory</span>',
+        '  <span class="a">cat</span> <span class="dim">&lt;file&gt;</span> <span class="dim">print a file</span>',
+        '  <span class="a">tree</span> <span class="dim">[dir]</span> <span class="dim">show the file tree</span>',
+        '',
+        '<span class="dim">general</span>',
+        '  <span class="a">fastfetch</span>  <span class="dim">system information</span>',
+        '  <span class="a">whoami</span>     <span class="dim">current user</span>',
+        '  <span class="a">about</span>      <span class="dim">a few words</span>',
+        '  <span class="a">links</span>      <span class="dim">where to find me</span>',
+        '  <span class="a">cmatrix</span>    <span class="dim">indigo rain</span>',
+        '  <span class="a">clear</span>      <span class="dim">clear the screen</span>',
+        '  <span class="a">date</span>       <span class="dim">current time</span>',
+        '',
+        '<span class="dim">history: ↑ / ↓    autocomplete: tab    scroll: wheel / pgup / pgdn</span>'
+      ];
+    },
+
+    ls(args) {
+      const flags = args.filter((arg) => arg.startsWith('-')).join('');
+      const all = flags.includes('a');
+      const arg = args.find((a) => !a.startsWith('-'));
+      const target = resolvePath(arg ?? '.');
+      const node = lookup(target);
+
+      if (!node) return [msg(`ls: cannot access '${arg ?? '.'}': No such file or directory`)];
+      if (!isDir(node)) return [esc(arg ?? target)];
+
+      const names = Object.keys(node)
+        .filter((name) => all || !name.startsWith('.'))
+        .sort(byName);
+
+      const items = names.map((name) => {
+        const dir = isDir(node[name]);
+        return {
+          html: dir ? `<span class="a">${esc(name)}/</span>` : esc(name),
+          width: name.length + (dir ? 1 : 0)
+        };
+      });
+
+      return items.length ? columns(items) : [];
+    },
+
+    cd(args) {
+      const arg = args[0] ?? '~';
+      const target = resolvePath(arg);
+      const node = lookup(target);
+
+      if (!node) return [msg(`cd: ${arg}: No such file or directory`)];
+      if (!isDir(node)) return [msg(`cd: ${arg}: Not a directory`)];
+
+      cwd = target;
+      syncPrompt();
+      return [];
+    },
+
+    pwd() {
+      return [cwd];
+    },
+
+    cat(args) {
+      if (!args.length) return [msg('cat: missing file operand')];
+
+      const nodes = args.map((arg) => ({ arg, node: lookup(resolvePath(arg)) }));
+      const lazy = nodes.some(({ node }) => typeof node === 'function');
+
+      const collect = (text, out) => {
+        out.push(...text.replace(/\n$/, '').split('\n').map(esc));
+      };
+
+      if (!lazy) {
+        const out = [];
+
+        nodes.forEach(({ arg, node }, i) => {
+          if (i) out.push('');
+
+          if (!node) out.push(msg(`cat: ${arg}: No such file or directory`));
+          else if (isDir(node)) out.push(msg(`cat: ${arg}: Is a directory`));
+          else collect(node, out);
+        });
+
+        return out;
+      }
+
+      return (async () => {
+        const out = [];
+
+        for (const [i, { arg, node }] of nodes.entries()) {
+          if (i) out.push('');
+
+          if (!node) {
+            out.push(msg(`cat: ${arg}: No such file or directory`));
+          } else if (isDir(node)) {
+            out.push(msg(`cat: ${arg}: Is a directory`));
+          } else if (typeof node === 'function') {
+            const text = await node();
+            if (text === null) out.push(msg(`cat: ${arg}: could not read file`));
+            else collect(text, out);
+          } else {
+            collect(node, out);
+          }
+        }
+
+        return out;
+      })();
+    },
+
+    tree(args) {
+      const arg = args[0] ?? '.';
+      const target = resolvePath(arg);
+      const node = lookup(target);
+
+      if (!node) return [msg(`tree: ${arg}: No such file or directory`)];
+      if (!isDir(node)) return [esc(arg)];
+
+      return [`<span class="a">${esc(displayPath(target))}</span>`, ...treeLines(node, '')];
+    },
+
+    fastfetch() {
+      return [
+        ...ART,
+        '',
+        '  <span class="a">host</span>    zerozero.lol',
+        '  <span class="a">user</span>    lol',
+        `  <span class="a">shell</span>   ${esc(browserName())}`,
+        `  <span class="a">uptime</span>  ${uptime()}`,
+        '  <span class="a">term</span>    xterm-256color',
+        '  <span class="a">theme</span>   black-indigo',
+        `  <span class="a">font</span>    ${esc(actualFont())}`
+      ];
+    },
+
+    whoami() {
+      return ['lol'];
+    },
+
+    about() {
+      return [
+        `Hi, I'm L00OL.`,
+        '',
+        'i like making things, learning how they work, and occasionally getting carried away with side projects.',
+        '',
+        '<span class="dim">mail </span>  L00OL@icloud.com',
+        '<span class="dim">site </span> zerozero.lol'
+      ];
+    },
+
+    links() {
+      return [
+        '<span class="dim">OUTRUN </span>  ' + link('https://outrunmc.com/', 'outrunmc.com'),
+        '<span class="dim">github </span>  ' + link('https://github.com/zL00OL', 'github.com/zL00OL'),
+        '<span class="dim">spotify</span>  ' + link('https://open.spotify.com/user/31oyorup3xvodopb4nw5evoa6qme', 'open.spotify.com/user/31oyorup3xvodopb4nw5evoa6qme'),
+        '<span class="dim">twitch </span>  ' + link('https://www.twitch.tv/l00olive', 'twitch.tv/l00olive'),
+        '<span class="dim">twitch </span>  ' + link('https://www.twitch.tv/outrunmc', 'twitch.tv/outrunmc'),
+        '<span class="dim">youtube</span>  ' + link('https://www.youtube.com/@L00OLcrafts', 'youtube.com/@L00OLcrafts'),
+        '<span class="dim">email </span>  ' + link('mailto:L00OL@icloud.com', 'L00OL@icloud.com')
+      ];
+    },
+
+    date() {
+      const now = new Date();
+      const snark = now.getHours() >= 3 && now.getHours() < 6 ? '  — still awake?' : '';
+      return [now.toString() + snark];
+    },
+
+    clear() {
+      return null;
+    },
+
+    cmatrix() {
+      matrixRain();
+      return [];
+    },
+
+    matrix() {
+      matrixRain();
+      return [];
+    },
+
+    crt() {
+      screenOn();
+      return [];
+    }
+
+  };
+
+  /* ------------------------------------------------------------------ *
+   * Execution                                                          *
+   * ------------------------------------------------------------------ */
+
+  function execute(raw) {
+    const value = raw.trim();
+    if (!value || busy) return;
+
+    write(`<span class="p">${promptText()}</span>${esc(value)}`);
+
+    if (isNuke(value)) {
+      nuke();
+      return;
+    }
+
+    const [name, ...args] = value.split(/\s+/);
+    const command = COMMANDS[name.toLowerCase()];
+
+    if (!command) {
+      write(msg(`sh: ${name}: command not found`));
+      write(`<span class="dim">type 'help' for a list of commands</span>`);
+      return;
+    }
+
+    if (name.toLowerCase() === 'clear') {
+      rows = [];
+      offset = 0;
+      render();
+      return;
+    }
+
+    const output = command(args);
+
+    if (output && typeof output.then === 'function') {
+      output.then((lines) => {
+        if (lines) write(lines);
+      });
+    } else if (output) {
+      write(output);
+    }
+  }
+
+  /* ------------------------------------------------------------------ *
+   * rm -rf /                                                           *
+   * ------------------------------------------------------------------ */
+
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  function isNuke(command) {
+    const parts = command.trim().split(/\s+/);
+    if (parts[0] === 'sudo') parts.shift();
+    if (parts[0] !== 'rm') return false;
+
+    let recursive = false;
+    let force = false;
+    let target = null;
+
+    for (const part of parts.slice(1)) {
+      if (part === '--recursive') {
+        recursive = true;
+      } else if (part === '--force') {
+        force = true;
+      } else if (part.startsWith('-')) {
+        if (part.includes('r')) recursive = true;
+        if (part.includes('f')) force = true;
+      } else {
+        target = part;
+      }
+    }
+
+    return (
+      recursive &&
+      force &&
+      (target === null ||
+        ['/', '/*', '~', '~/', '/home/lol', '/home/lol/'].includes(target))
+    );
+  }
+
+  function collectPaths(node, base) {
+    const files = [];
+    const dirs = [];
+
+    for (const name of Object.keys(node)) {
+      const path = `${base}/${name}`;
+
+      if (isDir(node[name])) {
+        const nested = collectPaths(node[name], path);
+        files.push(...nested.files);
+        dirs.push(...nested.dirs, path);
+      } else {
+        files.push(path);
+      }
+    }
+
+    return { files, dirs };
+  }
+
+  function removePath(path) {
+    const parts = path.split('/').filter(Boolean);
+    const name = parts.pop();
+    const parent = lookup('/' + parts.join('/'));
+    if (isDir(parent)) delete parent[name];
+  }
+
+  function corruptRows(chance) {
+    const glyphs = '▓▒░█▚▞#@%&?!';
+
+    for (const row of viewport.querySelectorAll('.row')) {
+      if (Math.random() > chance) continue;
+
+      const chars = [...row.textContent];
+      for (let i = 0; i < chars.length; i++) {
+        if (Math.random() < 0.12) {
+          chars[i] = glyphs[Math.floor(Math.random() * glyphs.length)];
+        }
+      }
+
+      row.textContent = chars.join('');
+    }
+  }
+
+  async function nuke() {
+    busy = true;
+    input.disabled = true;
+    input.blur();
+
+    const terminal = document.querySelector('.terminal');
+    const title = document.querySelector('.title');
+
+    setTimeout(() => window.location.replace('about:blank'), 14000);
+
+    terminal.classList.add('breaking');
+    write(msg('rm: it is dangerous to operate recursively on "/"'));
+    write(msg('rm: overriding failsafe in 3...'));
+    await sleep(650);
+    write(msg('2...'));
+    await sleep(500);
+    write(msg('1...'));
+    await sleep(500);
+    write(msg('rm: descending into /'));
+    await sleep(400);
+
+    const { files, dirs } = collectPaths(FS.home.lol, '/home/lol');
+
+    for (const path of files) {
+      removePath(path);
+      write(msg(`removed "${path}"`));
+      await sleep(150);
+    }
+
+    for (const path of dirs) {
+      removePath(path);
+      write(msg(`removed directory "${path}"`));
+      await sleep(170);
+    }
+
+    terminal.classList.add('melt');
+    write('');
+    write(msg("rm: cannot remove '/proc/1': Operation not permitted"));
+    await sleep(350);
+    write(msg("rm: cannot remove '/sys/kernel': Operation not permitted"));
+    await sleep(350);
+    write(msg("rm: cannot remove '/home': Device or resource busy"));
+    await sleep(300);
+    write(msg("rm: cannot remove '/': Device or resource busy"));
+    await sleep(450);
+
+    write('');
+    write(msg('[    0.000000] kernel panic - not syncing: attempted to kill init!'));
+    await sleep(450);
+    write(msg('[    0.000000] Rebooting in 1 seconds..'));
+
+    terminal.classList.add('melt-2');
+    promptLabel.textContent = '╳╳╳╳@╳╳╳╳╳╳:~$ ';
+    if (title) title.textContent = '╳╳╳╳╳╳╳╳╳╳╳╳';
+
+    for (let i = 0; i < 5; i++) {
+      corruptRows(0.35);
+      await sleep(220);
+    }
+
+    fade.classList.add('on');
+    await sleep(1400);
+
+    window.location.replace('about:blank');
+  }
+
+  /* ------------------------------------------------------------------ *
+   * cmatrix                                                            *
+   * ------------------------------------------------------------------ */
+
+  function matrixRain() {
+    if (matrixRunning) return;
+
+    const reduce =
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (reduce) {
+      write(msg('cmatrix: animation disabled (prefers-reduced-motion)'));
+      return;
+    }
+
+    matrixRunning = true;
+
+    const terminal = document.querySelector('.terminal');
+    const canvas = document.createElement('canvas');
+    canvas.className = 'matrix-screen';
+    terminal.appendChild(canvas);
+
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const width = terminal.clientWidth;
+    const height = terminal.clientHeight;
+
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    ctx.scale(dpr, dpr);
+
+    const style = getComputedStyle(terminal);
+    const fontSize = parseFloat(style.fontSize) || 14;
+    const cellW = charWidth;
+    const cellH = rowHeight;
+    const cols = Math.max(1, Math.floor(width / cellW));
+    const rows = Math.max(1, Math.floor(height / cellH));
+    const glyphs = ['L', 'O', '0'];
+    const pick = () => glyphs[Math.floor(Math.random() * glyphs.length)];
+
+    const spawn = (fresh) => {
+      const length = 6 + Math.floor(Math.random() * 10);
+      return {
+        y: fresh ? -Math.random() * 6 : Math.random() * rows,
+        speed: 0.06 + Math.random() * 0.12,
+        trail: Array.from({ length }, pick)
+      };
+    };
+
+    const drops = Array.from({ length: cols }, () => spawn(false));
+
+    ctx.font = `${fontSize}px ${style.fontFamily}`;
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, width, height);
+
+    terminal.classList.add('matrix');
+    input.disabled = true;
+    input.blur();
+
+    let frame = 0;
+    let stopped = false;
+    let last = 0;
+
+    function stop() {
+      if (stopped) return;
+      stopped = true;
+
+      cancelAnimationFrame(frame);
+      canvas.remove();
+      terminal.classList.remove('matrix');
+      input.disabled = false;
+
+      window.removeEventListener('keydown', stop);
+      window.removeEventListener('resize', stop);
+      terminal.removeEventListener('pointerdown', stop);
+
+      setTimeout(() => input.focus(), 0);
+      matrixRunning = false;
+    }
+
+    function draw(now) {
+      if (stopped) return;
+
+      const dt = last ? Math.min(3, (now - last) / 16.7) : 1;
+      last = now;
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+      ctx.fillRect(0, 0, width, height);
+
+      for (let x = 0; x < cols; x++) {
+        const drop = drops[x];
+        const head = Math.floor(drop.y);
+
+        for (let i = 0; i < drop.trail.length; i++) {
+          const y = head - i;
+          if (y < 0 || y >= rows) continue;
+
+          ctx.fillStyle =
+            i === 0
+              ? '#e9eaff'
+              : `rgba(99, 102, 241, ${Math.max(0.3, 1 - i / drop.trail.length)})`;
+          ctx.fillText(drop.trail[i], x * cellW, y * cellH);
+        }
+
+        drop.y += drop.speed * dt;
+
+        if (drop.y - drop.trail.length > rows) {
+          drops[x] = spawn(true);
+          continue;
+        }
+
+        if (Math.random() < 0.02) {
+          drop.trail[Math.floor(Math.random() * drop.trail.length)] = pick();
+        }
+      }
+
+      frame = requestAnimationFrame(draw);
+    }
+
+    window.addEventListener('keydown', stop);
+    window.addEventListener('resize', stop);
+    terminal.addEventListener('pointerdown', stop);
+
+    frame = requestAnimationFrame(draw);
+  }
+
+  /* ------------------------------------------------------------------ *
+   * CRT power-on                                                       *
+   * ------------------------------------------------------------------ */
+
+  function screenOn() {
+    const reduce =
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (reduce) return;
+
+    const terminal = document.querySelector('.terminal');
+    const old = document.getElementById('crt');
+    if (old) old.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'crt';
+    overlay.className = 'crt';
+    overlay.setAttribute('aria-hidden', 'true');
+    overlay.innerHTML = '<span class="crt-beam"></span>';
+    terminal.appendChild(overlay);
+
+    overlay.addEventListener('animationend', (event) => {
+      if (event.target === overlay) overlay.remove();
+    });
+
+    input.blur();
+    setTimeout(() => input.focus(), 1100);
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Background                                                         *
+   * ------------------------------------------------------------------ */
+
+  let backdropAngle = null;
+
+  function drawBackdrop() {
+    const canvas = document.getElementById('backdrop');
+    if (!canvas || !canvas.getContext) return;
+
+    if (backdropAngle === null) {
+      const degrees = 16 + Math.random() * 14;
+      const sign = Math.random() < 0.5 ? -1 : 1;
+      backdropAngle = (sign * degrees * Math.PI) / 180;
+    }
+
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+
+    const size = Math.max(48, Math.min(width, height) * 0.08);
+    const charW = size * 0.55;
+    const stepY = size * 1.35;
+    const family = getComputedStyle(document.body).fontFamily;
+
+    ctx.font = `${size}px ${family}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+
+    const radius = Math.hypot(width, height) / 2 + size * 2;
+    const repeats = Math.ceil((radius * 2) / (charW * 4)) + 1;
+    const text = 'L' + '00OL'.repeat(repeats);
+
+    ctx.save();
+    ctx.translate(width / 2, height / 2);
+    ctx.rotate(backdropAngle);
+
+    for (let y = -radius; y <= radius; y += stepY) {
+      const alpha = 0.06 + Math.random() * 0.07;
+      ctx.fillStyle = `rgba(99, 102, 241, ${alpha.toFixed(3)})`;
+      ctx.fillText(text, -radius, y);
+    }
+
+    ctx.restore();
+  }
+
+  function showBackdrop() {
+    const backdrop = document.getElementById('backdrop');
+    if (backdrop) backdrop.classList.add('on');
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Autocomplete                                                       *
+   * ------------------------------------------------------------------ */
+
+  function completeCommand(token) {
+    const names = Object.keys(COMMANDS).filter((name) => name.startsWith(token));
+    if (!names.length) return token;
+
+    const prefix = commonPrefix(names);
+    return names.length === 1 ? prefix + ' ' : prefix;
+  }
+
+  function completePath(token) {
+    const slash = token.lastIndexOf('/');
+    const head = slash >= 0 ? token.slice(0, slash + 1) : '';
+    const fragment = slash >= 0 ? token.slice(slash + 1) : token;
+
+    const node = lookup(resolvePath(head || '.'));
+    if (!isDir(node)) return token;
+
+    const names = Object.keys(node)
+      .filter((name) => name.startsWith(fragment))
+      .sort(byName);
+
+    if (!names.length) return token;
+
+    const prefix = commonPrefix(names);
+
+    if (names.length === 1) {
+      return head + prefix + (isDir(node[names[0]]) ? '/' : ' ');
+    }
+
+    return head + prefix;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Input                                                              *
+   * ------------------------------------------------------------------ */
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+
+    const value = input.value;
+    input.value = '';
+
+    if (value.trim()) history.push(value.trim());
+
+    try {
+      execute(value);
+    } catch (error) {
+      write(msg(`sh: ${value.trim().split(/\s+/)[0]}: command failed`));
+    }
+
+    index = history.length;
+    draft = '';
+  });
+
+  input.addEventListener('keydown', (event) => {
+    konami.push(event.key);
+    konami = konami.slice(-10);
+
+    const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
+
+    if (konami.join(',') === KONAMI.join(',')) {
+      konami = [];
+      window.location.replace('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+      return;
+    }
+
+    if (event.key === 'PageUp') {
+      event.preventDefault();
+      scrollBy(Math.max(1, maxRows - 2));
+    } else if (event.key === 'PageDown') {
+      event.preventDefault();
+      scrollBy(-Math.max(1, maxRows - 2));
+    } else if (event.ctrlKey && event.key === 'Home') {
+      event.preventDefault();
+      scrollBy(rows.length);
+    } else if (event.ctrlKey && event.key === 'End') {
+      event.preventDefault();
+      scrollToBottom();
+    } else if (event.shiftKey && event.key === 'ArrowUp') {
+      event.preventDefault();
+      scrollBy(1);
+    } else if (event.shiftKey && event.key === 'ArrowDown') {
+      event.preventDefault();
+      scrollBy(-1);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!history.length) return;
+
+      if (index === history.length) draft = input.value;
+      if (index > 0) index--;
+
+      input.value = history[index];
+      input.setSelectionRange(input.value.length, input.value.length);
+      scrollToBottom();
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (!history.length) return;
+
+      if (index < history.length - 1) {
+        index++;
+        input.value = history[index];
+      } else {
+        index = history.length;
+        input.value = draft;
+      }
+
+      input.setSelectionRange(input.value.length, input.value.length);
+      scrollToBottom();
+    } else if (event.key === 'Tab') {
+      event.preventDefault();
+
+      const value = input.value;
+      const space = value.lastIndexOf(' ');
+      const completingPath = space !== -1;
+
+      const token = completingPath ? value.slice(space + 1) : value;
+      const completed = completingPath ? completePath(token) : completeCommand(token);
+
+      input.value = value.slice(0, completingPath ? space + 1 : 0) + completed;
+      input.setSelectionRange(input.value.length, input.value.length);
+    } else if (event.key === 'l' && event.ctrlKey) {
+      event.preventDefault();
+      rows = [];
+      offset = 0;
+      render();
+    }
+  });
+
+  input.addEventListener('input', () => {
+    if (offset > 0) scrollToBottom();
+  });
+
+  document.querySelector('.terminal').addEventListener('wheel', (event) => {
+    if (!rows.length) return;
+    event.preventDefault();
+    scrollBy(event.deltaY > 0 ? -3 : 3);
+  }, { passive: false });
+
+  document.querySelector('.terminal').addEventListener('click', (event) => {
+    if (event.target.closest('a')) return;
+    input.focus();
+  });
+
+  let touchStart = null;
+
+  screen.addEventListener('touchstart', (event) => {
+    touchStart = event.touches[0].clientY;
+  }, { passive: true });
+
+  screen.addEventListener('touchmove', (event) => {
+    if (touchStart === null) return;
+
+    const steps = Math.trunc((event.touches[0].clientY - touchStart) / 20);
+    if (!steps) return;
+
+    scrollBy(steps);
+    touchStart = event.touches[0].clientY;
+  }, { passive: true });
+
+  screen.addEventListener('touchend', () => {
+    touchStart = null;
+  }, { passive: true });
+
+  window.addEventListener('resize', measure);
+  window.addEventListener('resize', drawBackdrop);
+
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => measure()).observe(screen);
+  }
+
+  /* ------------------------------------------------------------------ */
+
+  measure();
+  drawBackdrop();
+  syncPrompt();
+  write(`<span class="p">${promptText()}</span>help`, COMMANDS.help());
+  input.focus();
+
+  const reduceMotion =
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const bootOverlay = document.getElementById('crt');
+
+  if (reduceMotion || !bootOverlay) {
+    showBackdrop();
+  } else {
+    bootOverlay.addEventListener('animationend', (event) => {
+      if (event.target !== bootOverlay) return;
+      bootOverlay.remove();
+      showBackdrop();
+    });
+
+    setTimeout(showBackdrop, 1500);
+  }
+})();
