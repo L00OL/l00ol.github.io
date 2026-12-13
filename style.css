@@ -93,6 +93,18 @@ body {
   display: block;
 }
 
+.snake-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: block;
+}
+
+.terminal.snake .prompt-line {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .terminal.matrix .prompt-line {
   opacity: 0;
   pointer-events: none;

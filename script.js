@@ -250,6 +250,7 @@
   let draft = '';
   let busy = false;
   let matrixRunning = false;
+  let snakeRunning = false;
   let konami = [];
 
   function probeCharWidth() {
@@ -401,6 +402,7 @@
         '  <span class="a">about</span>      <span class="dim">a few words</span>',
         '  <span class="a">links</span>      <span class="dim">where to find me</span>',
         '  <span class="a">cmatrix</span>    <span class="dim">indigo rain</span>',
+        '  <span class="a">snake</span>      <span class="dim">eat the dots</span>',
         '  <span class="a">clear</span>      <span class="dim">clear the screen</span>',
         '  <span class="a">date</span>       <span class="dim">current time</span>',
         '',
@@ -532,7 +534,7 @@
         '',
         'i like making things, learning how they work, and occasionally getting carried away with side projects.',
         '',
-        '<span class="dim">mail </span>  L00OL@icloud.com',
+        '<span class="dim">mail </span> L00OL@icloud.com',
         '<span class="dim">site </span> zerozero.lol'
       ];
     },
@@ -561,6 +563,11 @@
 
     cmatrix() {
       matrixRain();
+      return [];
+    },
+
+    snake() {
+      snakeGame();
       return [];
     },
 
@@ -890,6 +897,213 @@
     terminal.addEventListener('pointerdown', stop);
 
     frame = requestAnimationFrame(draw);
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Snake                                                              *
+   * ------------------------------------------------------------------ */
+
+  function snakeGame() {
+    if (snakeRunning || matrixRunning) return;
+
+    const reduce =
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (reduce) {
+      write(msg('snake: animation disabled (prefers-reduced-motion)'));
+      return;
+    }
+
+    snakeRunning = true;
+
+    const terminalEl = document.querySelector('.terminal');
+    const canvas = document.createElement('canvas');
+    canvas.className = 'snake-screen';
+    terminalEl.appendChild(canvas);
+
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const width = terminalEl.clientWidth;
+    const height = terminalEl.clientHeight;
+
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    ctx.scale(dpr, dpr);
+
+    const style = getComputedStyle(terminalEl);
+    const fontSize = parseFloat(style.fontSize) || 14;
+    const cellW = charWidth;
+    const cellH = rowHeight;
+    const cols = Math.max(6, Math.floor(width / cellW));
+    const playRows = Math.max(6, Math.floor(height / cellH));
+
+    const snakeBody = [
+      { x: Math.floor(cols / 2), y: Math.floor(playRows / 2) },
+      { x: Math.floor(cols / 2) - 1, y: Math.floor(playRows / 2) },
+      { x: Math.floor(cols / 2) - 2, y: Math.floor(playRows / 2) }
+    ];
+    let dir = { x: 1, y: 0 };
+    let nextDir = { x: 1, y: 0 };
+    let food = { x: 0, y: 0 };
+    let score = 0;
+    let gameOver = false;
+    let speed = 120;
+
+    function placeFood() {
+      let pos;
+      do {
+        pos = { x: Math.floor(Math.random() * cols), y: Math.floor(Math.random() * playRows) };
+      } while (snakeBody.some((s) => s.x === pos.x && s.y === pos.y));
+      food = pos;
+    }
+    placeFood();
+
+    function draw() {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.strokeStyle = '#6366f1';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(0.5, 0.5, width - 1, height - 1);
+
+      ctx.fillStyle = '#6366f1';
+      ctx.font = `${fontSize}px ${style.fontFamily}`;
+      ctx.textBaseline = 'top';
+      ctx.textAlign = 'start';
+      ctx.fillText(`score: ${score}`, 10, 6);
+
+      ctx.fillStyle = '#f43f5e';
+      ctx.font = `${fontSize}px ${style.fontFamily}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        '@',
+        food.x * cellW + cellW / 2,
+        food.y * cellH + cellH / 2
+      );
+
+      const snakeGlyphs = ['L', 'O', '0'];
+      snakeBody.forEach((seg, i) => {
+        ctx.fillStyle = i === 0 ? '#e9eaff' : '#6366f1';
+        ctx.font = `${fontSize}px ${style.fontFamily}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(
+          snakeGlyphs[i % snakeGlyphs.length],
+          seg.x * cellW + cellW / 2,
+          seg.y * cellH + cellH / 2
+        );
+      });
+
+      ctx.textAlign = 'start';
+      ctx.textBaseline = 'top';
+
+      if (gameOver) {
+        stop();
+        return;
+      }
+    }
+
+    function update() {
+      if (gameOver) return;
+
+      dir = nextDir;
+      const head = { x: snakeBody[0].x + dir.x, y: snakeBody[0].y + dir.y };
+
+      if (
+        head.x < 0 ||
+        head.x >= cols ||
+        head.y < 0 ||
+        head.y >= playRows ||
+        snakeBody.slice(0, -1).some((s) => s.x === head.x && s.y === head.y)
+      ) {
+        gameOver = true;
+        stop();
+        write(msg(`snake: game over — score ${score}`));
+        return;
+      }
+
+      snakeBody.unshift(head);
+
+      if (head.x === food.x && head.y === food.y) {
+        score += 1;
+        placeFood();
+        if (speed > 60) speed -= 2;
+      } else {
+        snakeBody.pop();
+      }
+
+      draw();
+    }
+
+    function stop() {
+      if (!snakeRunning) return;
+      snakeRunning = false;
+
+      cancelAnimationFrame(frame);
+      canvas.remove();
+      terminalEl.classList.remove('snake');
+      input.disabled = false;
+
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', stop);
+
+      setTimeout(() => input.focus(), 0);
+    }
+
+    function onKey(event) {
+      if (gameOver) {
+        stop();
+        return;
+      }
+
+      if (event.key === 'ArrowUp' && dir.y === 0) nextDir = { x: 0, y: -1 };
+      else if (event.key === 'ArrowDown' && dir.y === 0) nextDir = { x: 0, y: 1 };
+      else if (event.key === 'ArrowLeft' && dir.x === 0) nextDir = { x: -1, y: 0 };
+      else if (event.key === 'ArrowRight' && dir.x === 0) nextDir = { x: 1, y: 0 };
+      else if (event.key === 'w' && dir.y === 0) nextDir = { x: 0, y: -1 };
+      else if (event.key === 's' && dir.y === 0) nextDir = { x: 0, y: 1 };
+      else if (event.key === 'a' && dir.x === 0) nextDir = { x: -1, y: 0 };
+      else if (event.key === 'd' && dir.x === 0) nextDir = { x: 1, y: 0 };
+      else if (event.key === 'Escape' || event.key === 'q') {
+        stop();
+        return;
+      }
+
+      event.preventDefault();
+    }
+
+    terminalEl.classList.add('snake');
+    input.disabled = true;
+    input.blur();
+
+    let frame = 0;
+    let last = 0;
+    let lag = 0;
+
+    function loop(now) {
+      if (!snakeRunning) return;
+
+      const dt = last ? now - last : 0;
+      last = now;
+      lag += dt;
+
+      while (lag >= speed) {
+        update();
+        lag -= speed;
+      }
+
+      draw();
+      frame = requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', stop);
+
+    draw();
+    frame = requestAnimationFrame(loop);
   }
 
   /* ------------------------------------------------------------------ *
