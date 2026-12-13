@@ -535,8 +535,6 @@
         '',
         'i like making things, learning how they work, and occasionally getting carried away with side projects.',
         '',
-        'main project: outrunmc.com — a minecraft survival challenge.',
-        '',
         '<span class="dim">mail </span> L00OL@icloud.com',
         '<span class="dim">site </span> zerozero.lol'
       ];
