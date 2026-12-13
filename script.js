@@ -112,9 +112,7 @@
             'README.md':
               'github.com/zL00OL/imac-linux\n' +
               '\n' +
-              'linux on imac.\n' +
-              '\n' +
-              'source: github.com/zL00OL/imac-linux\n'
+              'linux on imac.\n'
           }
         },
 
