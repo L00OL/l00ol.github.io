@@ -402,6 +402,7 @@
         '  <span class="a">cd</span> <span class="dim">&lt;dir&gt;</span>   <span class="dim">change directory</span>',
         '  <span class="a">pwd</span>        <span class="dim">print working directory</span>',
         '  <span class="a">cat</span> <span class="dim">&lt;file&gt;</span> <span class="dim">print a file</span>',
+        '  <span class="a">grep</span> <pattern> <file> <span class="dim">search in file</span>',
         '  <span class="a">tree</span> <span class="dim">[dir]</span> <span class="dim">show the file tree</span>',
         '',
         '<span class="dim">general</span>',
@@ -507,8 +508,33 @@
       })();
     },
 
-    tree(args) {
-      const arg = args[0] ?? '.';
+    grep(args) {
+      if (args.length < 2) return [msg('grep: missing operand')];
+
+      const pattern = new RegExp(args[0]);
+      const target = resolvePath(args[1]);
+      const node = lookup(target);
+
+      if (!node) return [msg(`grep: ${args[1]}: No such file or directory`)];
+      if (isDir(node)) return [msg(`grep: ${args[1]}: Is a directory`)];
+
+      return (async () => {
+        const text = typeof node === 'function' ? await node() : node;
+
+        if (text === null) return [msg(`grep: ${args[1]}: could not read file`)];
+
+        const lines = text.replace(/\n$/, '').split('\n');
+        const matches = lines
+          .map((line, i) => ({ line, i: i + 1 }))
+          .filter(({ line }) => pattern.test(line));
+
+        if (!matches.length) return [];
+
+        return matches.map(({ line, i }) => `${i}:${esc(line)}`);
+      })();
+    },
+
+    tree(args) {      const arg = args[0] ?? '.';
       const target = resolvePath(arg);
       const node = lookup(target);
 
