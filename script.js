@@ -988,7 +988,7 @@
       snakeBody.forEach((seg, i) => {
         ctx.fillStyle = i === 0 ? '#e9eaff' : '#6366f1';
         ctx.font = `${fontSize}px ${style.fontFamily}`;
-        ctx.textAlign = 'center';
+        ctx.textAlign = 'start';
         ctx.textBaseline = 'middle';
         ctx.fillText(
           snakeGlyphs[i % snakeGlyphs.length] + ' ',
