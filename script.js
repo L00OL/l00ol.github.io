@@ -949,7 +949,7 @@
     let food = { x: 0, y: 0 };
     let score = 0;
     let gameOver = false;
-    let speed = 50;
+    let speed = 65;
 
     function placeFood() {
       let pos;
