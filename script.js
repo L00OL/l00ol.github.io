@@ -949,7 +949,7 @@
     let food = { x: 0, y: 0 };
     let score = 0;
     let gameOver = false;
-    let speed = 120;
+    let speed = 90;
 
     function placeFood() {
       let pos;
@@ -1030,7 +1030,7 @@
       if (head.x === food.x && head.y === food.y) {
         score += 1;
         placeFood();
-        if (speed > 60) speed -= 2;
+        if (speed > 50) speed -= 3;
       } else {
         snakeBody.pop();
       }
@@ -1090,9 +1090,12 @@
       last = now;
       lag += dt;
 
-      while (lag >= speed) {
+      const verticalScale = cellH / cellW;
+      const currentDelay = (dir.y !== 0) ? speed * verticalScale : speed;
+
+      while (lag >= currentDelay) {
         update();
-        lag -= speed;
+        lag -= currentDelay;
       }
 
       draw();
