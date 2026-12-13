@@ -976,11 +976,11 @@
 
       ctx.fillStyle = '#f43f5e';
       ctx.font = `${fontSize}px ${style.fontFamily}`;
-      ctx.textAlign = 'center';
+      ctx.textAlign = 'start';
       ctx.textBaseline = 'middle';
       ctx.fillText(
-        '@',
-        food.x * cellW + cellW / 2,
+        '@ ',
+        food.x * cellW,
         food.y * cellH + cellH / 2
       );
 
