@@ -949,7 +949,7 @@
     let food = { x: 0, y: 0 };
     let score = 0;
     let gameOver = false;
-    let speed = 90;
+    let speed = 70;
 
     function placeFood() {
       let pos;
@@ -991,8 +991,8 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(
-          snakeGlyphs[i % snakeGlyphs.length],
-          seg.x * cellW + cellW / 2,
+          snakeGlyphs[i % snakeGlyphs.length] + ' ',
+          seg.x * cellW,
           seg.y * cellH + cellH / 2
         );
       });
