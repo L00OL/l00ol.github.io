@@ -1808,6 +1808,22 @@
 
   let devtoolsOpen = false;
   let devtoolsBase = null;
+  let devtoolsToast = null;
+  const showDevtoolsToast = () => {
+    if (!devtoolsToast) {
+      devtoolsToast = document.createElement('div');
+      devtoolsToast.textContent = 'you werent supposed to see that.';
+      devtoolsToast.style.cssText =
+        'position:fixed;left:0;right:0;bottom:0;z-index:9999;padding:12px;' +
+        'text-align:center;background:#0b0b14;color:#a5b4fc;' +
+        'font:14px/1.4 monospace;border-top:1px solid #6366f1;';
+      document.body.appendChild(devtoolsToast);
+    }
+    devtoolsToast.style.display = 'block';
+  };
+  const hideDevtoolsToast = () => {
+    if (devtoolsToast) devtoolsToast.style.display = 'none';
+  };
   const devtoolsCheck = () => {
     const w = window.outerWidth - window.innerWidth;
     const h = window.outerHeight - window.innerHeight;
@@ -1815,21 +1831,24 @@
       devtoolsBase = { w, h };
       return;
     }
-    const open = w - devtoolsBase.w > 50 || h - devtoolsBase.h > 50;
-    if (open && !devtoolsOpen && typeof viewport !== 'undefined') {
+    const wGrew = w - devtoolsBase.w > 50;
+    const hGrew = h - devtoolsBase.h > 50;
+    // both axes = not devtools
+    const open = (wGrew || hGrew) && !(wGrew && hGrew);
+    if (open && !devtoolsOpen) {
       devtoolsOpen = true;
       console.log(
         '%c nothing to see here ',
         'background:#6366f1;color:#fff;padding:8px 16px;font-size:20px;font-weight:bold;border:2px solid #fff;'
       );
       console.log('%c go away. ', 'color:#6366f1;font-size:14px;');
-      try {
-        write(msg("you werent supposed to see that."));
-      } catch (e) {}
+      showDevtoolsToast();
     } else if (!open) {
       devtoolsOpen = false;
+      hideDevtoolsToast();
     }
   };
+  devtoolsCheck();
   setInterval(devtoolsCheck, 500);
 
 // boot eggs
