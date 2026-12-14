@@ -903,11 +903,13 @@
     return tokens;
   }
 
-  function execute(raw) {
+  function execute(raw, silent) {
     const value = raw.trim();
     if (!value || busy) return;
 
-    write(`<span class="p">${promptText()}</span>${esc(value)}`);
+    if (!silent) {
+      write(`<span class="p">${promptText()}</span>${esc(value)}`);
+    }
 
     if (isNuke(value)) {
       nuke();
@@ -1801,7 +1803,8 @@
       `<span class="p">${promptText()}</span>`
     );
   } else if (initialCommand) {
-    setTimeout(() => execute(initialCommand), 2000);
+    write(`<span class="p">${promptText()}</span>${esc(initialCommand)}`);
+    setTimeout(() => execute(initialCommand, true), 2000);
   } else {
     write(`<span class="p">${promptText()}</span>help`, COMMANDS.help());
   }
