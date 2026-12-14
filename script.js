@@ -1812,7 +1812,7 @@
   const showDevtoolsToast = () => {
     if (!devtoolsToast) {
       devtoolsToast = document.createElement('div');
-      devtoolsToast.textContent = 'you werent supposed to see that.';
+      devtoolsToast.textContent = 'no peeking.';
       devtoolsToast.style.cssText =
         'position:fixed;left:0;right:0;bottom:0;z-index:9999;padding:12px;' +
         'text-align:center;background:#0b0b14;color:#a5b4fc;' +
