@@ -521,7 +521,7 @@
         '',
         '<span class="dim">general</span>',
         helpLine('fastfetch', '', 'system information'),
-        helpLine('whoami', '', 'current user'),
+        helpLine('share', '[cmd]', 'make a command link'),
         helpLine('about', '', 'a few words'),
         helpLine('links', '[--cat]', 'links by category'),
         helpLine('cmatrix', '', 'indigo rain'),
@@ -529,7 +529,7 @@
         helpLine('clear', '', 'clear the screen'),
         helpLine('date', '', 'current time'),
         '',
-        '<span class="dim">history: ↑ / ↓    autocomplete: tab    scroll: wheel / pgup / pgdn    hidden: sudo, share</span>'
+        '<span class="dim">history: ↑ / ↓    autocomplete: tab    scroll: wheel / pgup / pgdn    hidden: sudo</span>'
       ];
     },
 
@@ -746,10 +746,6 @@
         '  <span class="a">theme</span>   black-indigo',
         `  <span class="a">font</span>    ${esc(actualFont())}`
       ];
-    },
-
-    whoami() {
-      return ['lol'];
     },
 
     about() {
