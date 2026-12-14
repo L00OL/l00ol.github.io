@@ -1806,13 +1806,23 @@
     logo.el.style.color = saverColors[logo.colorIdx];
   }
 
-  // every 5 collisions of the original logo, a new one joins
+  // every 5 collisions of the original logo, a new one joins --
+  // or, once the limit is reached, the oldest one deletes itself
   function noteSaverCollision() {
     saverCollisions++;
     if (saverCollisions >= 5) {
       saverCollisions = 0;
       if (saverLogos.length < saverMax) spawnSaverLogo(false);
+      else deleteSaverLogo();
     }
+  }
+
+  function deleteSaverLogo() {
+    const idx = saverLogos.findIndex((l) => l !== saverOriginal);
+    if (idx < 0) return;
+    const [logo] = saverLogos.splice(idx, 1);
+    logo.el.style.opacity = '0';
+    setTimeout(() => logo.el.remove(), 500);
   }
 
   function spawnSaverLogo(atCenter) {
