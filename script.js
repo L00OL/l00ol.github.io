@@ -116,7 +116,7 @@
               'one player, one world, one way out.\n' +
               'escape the confined world before the Overseer catches you.\n' +
               '\n' +
-              'a velocity proxy hot-swaps between two papermc servers.\n' +
+              'a velocity proxy hot-swaps between papermc servers.\n' +
               'one serves, the other resets + pre-generates.\n' +
               'an overseer bot hunts you down as you progress.\n' +
               'escape through the end portal to win.\n' +
@@ -1121,6 +1121,57 @@
 
     window.location.replace('about:blank');
   }
+
+  let smashing = false;
+
+  async function smashWindow() {
+    if (smashing || busy) return;
+
+    const reduce =
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) {
+      write(msg('smash: animation disabled (prefers-reduced-motion)'));
+      return;
+    }
+
+    const terminal = document.querySelector('.terminal');
+    if (!terminal) return;
+
+    smashing = true;
+    busy = true;
+    input.disabled = true;
+    input.blur();
+
+    terminal.classList.add('breaking');
+    write(msg('smash: structural integrity at 0%'));
+    await sleep(850);
+
+    terminal.classList.add('melt');
+    corruptRows(0.3);
+    await sleep(650);
+
+    terminal.classList.add('melt-2');
+    corruptRows(0.45);
+    await sleep(600);
+
+    corruptRows(0.3);
+    await sleep(250);
+
+    terminal.classList.remove('breaking', 'melt', 'melt-2');
+    render();
+    write(msg('smash: repaired. try not to do that again.'));
+
+    smashing = false;
+    busy = false;
+    input.disabled = false;
+    setTimeout(() => input.focus(), 0);
+  }
+
+  window.addEventListener('keydown', (event) => {
+    if (event.key !== 'F9' || event.repeat) return;
+    if (matrixRunning || snakeRunning) return;
+    smashWindow();
+  });
 
 // cmatrix
 
