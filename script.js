@@ -435,6 +435,38 @@
     return new RegExp(`^${escaped}$`);
   }
 
+  const LINKS = {
+    projects: [
+      ['OUTRUN', link('https://outrunmc.com/', 'outrunmc.com')],
+      ['server', 'play.outrunmc.com']
+    ],
+    code: [
+      ['github', link('https://github.com/zL00OL', 'github.com/zL00OL')]
+    ],
+    social: [
+      ['reddit', link('https://www.reddit.com/user/L00OL_', 'reddit.com/user/L00OL_')],
+      ['telegram', link('https://t.me/zL00OL', 't.me/zL00OL')],
+      ['discord', link('https://discord.com/users/1039934898942771230', 'discord.com/users/1039934898942771230')],
+      ['namemc', link('https://namemc.com/profile/L00OL.1', 'namemc.com/profile/L00OL.1')]
+    ],
+    media: [
+      ['spotify', link('https://open.spotify.com/user/31oyorup3xvodopb4nw5evoa6qme', 'open.spotify.com/user/31oyorup3xvodopb4nw5evoa6qme')],
+      ['soundcloud', link('https://soundcloud.com/l00ol', 'soundcloud.com/l00ol')],
+      ['twitch', link('https://www.twitch.tv/outrunmc', 'twitch.tv/outrunmc')],
+      ['twitch', link('https://www.twitch.tv/l00olive', 'twitch.tv/l00olive')],
+      ['youtube', link('https://www.youtube.com/@OUTRUNmc', 'youtube.com/@OUTRUNmc')],
+      ['youtube', link('https://www.youtube.com/@L00OLcrafts', 'youtube.com/@L00OLcrafts')]
+    ],
+    contact: [
+      ['email', link('mailto:L00OL@icloud.com', 'L00OL@icloud.com')]
+    ]
+  };
+
+  const linkRows = (category) => LINKS[category].map(([label, value]) => linkRow(label, value));
+
+  const linkSummary = (category) =>
+    [...new Set(LINKS[category].map(([label]) => label))].join(', ');
+
   /* ------------------------------------------------------------------ *
    * Commands                                                           *
    * ------------------------------------------------------------------ */
@@ -695,23 +727,37 @@
       ];
     },
 
-    links() {
-      return [
-        linkRow('OUTRUN', link('https://outrunmc.com/', 'outrunmc.com')),
-        linkRow('server', 'play.outrunmc.com'),
-        linkRow('github', link('https://github.com/zL00OL', 'github.com/zL00OL')),
-        linkRow('namemc', link('https://namemc.com/profile/L00OL.1', 'namemc.com/profile/L00OL.1')),
-        linkRow('spotify', link('https://open.spotify.com/user/31oyorup3xvodopb4nw5evoa6qme', 'open.spotify.com/user/31oyorup3xvodopb4nw5evoa6qme')),
-        linkRow('soundcloud', link('https://soundcloud.com/l00ol', 'soundcloud.com/l00ol')),
-        linkRow('twitch', link('https://www.twitch.tv/outrunmc', 'twitch.tv/outrunmc')),
-        linkRow('twitch', link('https://www.twitch.tv/l00olive', 'twitch.tv/l00olive')),
-        linkRow('youtube', link('https://www.youtube.com/@OUTRUNmc', 'youtube.com/@OUTRUNmc')),
-        linkRow('youtube', link('https://www.youtube.com/@L00OLcrafts', 'youtube.com/@L00OLcrafts')),
-        linkRow('reddit', link('https://www.reddit.com/user/L00OL_', 'reddit.com/user/L00OL_')),
-        linkRow('telegram', link('https://t.me/zL00OL', 't.me/zL00OL')),
-        linkRow('discord', link('https://discord.com/users/1039934898942771230', 'discord.com/users/1039934898942771230')),
-        linkRow('email', link('mailto:L00OL@icloud.com', 'L00OL@icloud.com'))
-      ];
+    links(args) {
+      const flag = args[0];
+
+      if (!flag || flag === '-h' || flag === '-help' || flag === '--help') {
+        const lines = [
+          '<span class="dim">usage</span>  links -&lt;category&gt;',
+          '',
+          '<span class="dim">categories</span>'
+        ];
+
+        for (const name of Object.keys(LINKS)) {
+          const left = `  -${name}`;
+          const pad = ' '.repeat(Math.max(2, 14 - left.length));
+          lines.push(`  <span class="a">-${name}</span>${pad}<span class="dim">${linkSummary(name)}</span>`);
+        }
+
+        lines.push('', `  <span class="a">-all</span>${' '.repeat(8)}<span class="dim">every link</span>`);
+        return lines;
+      }
+
+      const key = flag.replace(/^-+/, '').toLowerCase();
+
+      if (key === 'all' || key === 'a') {
+        return Object.keys(LINKS).flatMap((name) => linkRows(name));
+      }
+
+      if (!LINKS[key]) {
+        return [msg(`links: ${flag}: no such category`), msg("run 'links' to see categories")];
+      }
+
+      return linkRows(key);
     },
 
     date() {
