@@ -123,7 +123,7 @@
 
           'imac-linux': {
             'README.md':
-              'github.com/zL00OL/imac-linux\n' +
+              'github.com/L00OL/imac-linux\n' +
               '\n' +
               'linux on imac.\n'
           }
@@ -468,7 +468,7 @@
       ['server', 'play.outrunmc.com']
     ],
     code: [
-      ['github', link('https://github.com/zL00OL', 'github.com/zL00OL')]
+      ['github', link('https://github.com/L00OL', 'github.com/L00OL')]
     ],
     social: [
       ['reddit', link('https://www.reddit.com/user/L00OL_', 'reddit.com/user/L00OL_')],
