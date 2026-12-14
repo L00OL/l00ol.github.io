@@ -1808,6 +1808,7 @@
 
   let devtoolsOpen = false;
   let devtoolsBase = null;
+  let dimHadGrown = false;
   let devtoolsToast = null;
   const showDevtoolsToast = () => {
     if (!devtoolsToast) {
@@ -1824,7 +1825,21 @@
   const hideDevtoolsToast = () => {
     if (devtoolsToast) devtoolsToast.style.display = 'none';
   };
-  const devtoolsCheck = () => {
+  const setDevtools = (open) => {
+    if (open === devtoolsOpen) return;
+    devtoolsOpen = open;
+    if (open) {
+      console.log(
+        '%c nothing to see here ',
+        'background:#6366f1;color:#fff;padding:8px 16px;font-size:20px;font-weight:bold;border:2px solid #fff;'
+      );
+      console.log('%c go away. ', 'color:#6366f1;font-size:14px;');
+      showDevtoolsToast();
+    } else {
+      hideDevtoolsToast();
+    }
+  };
+  const devtoolsDimCheck = () => {
     const w = window.outerWidth - window.innerWidth;
     const h = window.outerHeight - window.innerHeight;
     if (devtoolsBase === null) {
@@ -1834,22 +1849,24 @@
     const wGrew = w - devtoolsBase.w > 50;
     const hGrew = h - devtoolsBase.h > 50;
     // both axes = not devtools
-    const open = (wGrew || hGrew) && !(wGrew && hGrew);
-    if (open && !devtoolsOpen) {
-      devtoolsOpen = true;
-      console.log(
-        '%c nothing to see here ',
-        'background:#6366f1;color:#fff;padding:8px 16px;font-size:20px;font-weight:bold;border:2px solid #fff;'
-      );
-      console.log('%c go away. ', 'color:#6366f1;font-size:14px;');
-      showDevtoolsToast();
-    } else if (!open) {
-      devtoolsOpen = false;
-      hideDevtoolsToast();
+    const grown = (wGrew || hGrew) && !(wGrew && hGrew);
+    if (grown) {
+      dimHadGrown = true;
+      setDevtools(true);
+    } else if (devtoolsOpen && dimHadGrown) {
+      dimHadGrown = false;
+      setDevtools(false);
     }
   };
-  devtoolsCheck();
-  setInterval(devtoolsCheck, 500);
+  const devtoolsDebuggerCheck = () => {
+    if (devtoolsOpen) return;
+    const start = performance.now();
+    debugger;
+    if (performance.now() - start > 100) setDevtools(true);
+  };
+  devtoolsDimCheck();
+  setInterval(devtoolsDimCheck, 500);
+  setInterval(devtoolsDebuggerCheck, 1000);
 
 // boot eggs
 
