@@ -1954,6 +1954,7 @@
         tRot = 0;
         tRotVel = 0;
         applyThrow();
+        armHomeTimer();
         return;
       }
       tFrame = requestAnimationFrame(flyThrow);
@@ -2004,7 +2005,56 @@
       tFrame = requestAnimationFrame(step);
     };
 
+    let tHomeTimer = 0;
+
+    const armHomeTimer = () => {
+      clearTimeout(tHomeTimer);
+      if (reduceThrow) return;
+      tHomeTimer = setTimeout(startHoming, 3000);
+    };
+
+    const startHoming = () => {
+      if (tDrag || tFlying) {
+        armHomeTimer();
+        return;
+      }
+      stopThrow();
+      const fromX = tPos.x;
+      const fromY = tPos.y;
+      const t0 = performance.now();
+      const dur = 2000;
+      tLast = t0;
+      const stepHome = (now) => {
+        if (tDrag) return;
+        const dt = Math.min(3, Math.max(0.1, (now - tLast) / 16.7 || 1));
+        tLast = now;
+        const t = Math.min(1, (now - t0) / dur);
+        const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        tPos.x = fromX * (1 - e);
+        tPos.y = fromY * (1 - e);
+        tVel.x = 0;
+        tVel.y = 0;
+        stepThrowRot(dt);
+        applyThrow();
+        if (t < 1) {
+          tFrame = requestAnimationFrame(stepHome);
+          return;
+        }
+        if (Math.abs(tRot) < 0.08 && Math.abs(tRotVel) < 0.02) {
+          tPos.x = 0;
+          tPos.y = 0;
+          tRot = 0;
+          tRotVel = 0;
+          applyThrow();
+          return;
+        }
+        tFrame = requestAnimationFrame(stepHome);
+      };
+      tFrame = requestAnimationFrame(stepHome);
+    };
+
     throwBar.addEventListener('pointerdown', (event) => {
+      clearTimeout(tHomeTimer);
       stopThrow();
       event.preventDefault();
       try {
@@ -2056,6 +2106,7 @@
       stopThrow();
       bounceThrow();
       applyThrow();
+      armHomeTimer();
     });
   }
 
