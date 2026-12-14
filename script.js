@@ -1427,6 +1427,36 @@
     window.addEventListener('keydown', onKey);
     window.addEventListener('resize', stop);
 
+    let touchStartX = 0;
+    let touchStartY = 0;
+
+    canvas.addEventListener('touchstart', (event) => {
+      const touch = event.touches[0];
+      touchStartX = touch.clientX;
+      touchStartY = touch.clientY;
+      event.preventDefault();
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', (event) => {
+      const touch = event.changedTouches[0];
+      const dx = touch.clientX - touchStartX;
+      const dy = touch.clientY - touchStartY;
+      const absDx = Math.abs(dx);
+      const absDy = Math.abs(dy);
+
+      if (Math.max(absDx, absDy) < 25) return;
+
+      if (absDx > absDy) {
+        if (dx > 0 && dir.x === 0) nextDir = { x: 1, y: 0 };
+        else if (dx < 0 && dir.x === 0) nextDir = { x: -1, y: 0 };
+      } else {
+        if (dy > 0 && dir.y === 0) nextDir = { x: 0, y: 1 };
+        else if (dy < 0 && dir.y === 0) nextDir = { x: 0, y: -1 };
+      }
+
+      event.preventDefault();
+    }, { passive: false });
+
     draw();
     frame = requestAnimationFrame(loop);
   }
@@ -1615,7 +1645,11 @@
     if (window.__zerozero_is_404) {
       const trimmed = value.trim();
       if (trimmed) {
-        window.location.replace(shareUrl(trimmed));
+        const origin =
+          window.location.origin && window.location.origin !== 'null'
+            ? window.location.origin
+            : 'https://l00ol.github.io';
+        window.location.replace(`${origin}/#${encodeURIComponent(trimmed)}`);
       }
       return;
     }
@@ -1764,7 +1798,7 @@
       '   4 00  0    4',
       '   4  000     4',
       '',
-      `<span class="p">${promptText()}</span>type a command to open the home page running it`
+      `<span class="p">${promptText()}</span>`
     );
   } else if (initialCommand) {
     execute(initialCommand);
