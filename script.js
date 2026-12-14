@@ -2070,7 +2070,7 @@
     };
 
     throwBar.addEventListener('pointerdown', (event) => {
-      if (event.pointerType === 'touch') return;
+      if (event.pointerType === 'touch' || window.innerWidth <= 700) return;
       stopThrow();
       event.preventDefault();
       try {
@@ -2116,7 +2116,7 @@
     throwBar.addEventListener('pointercancel', endThrowDrag);
 
     throwBar.addEventListener('dblclick', (event) => {
-      if (event.pointerType === 'touch') return;
+      if (event.pointerType === 'touch' || window.innerWidth <= 700) return;
       event.preventDefault();
       recenterThrow();
     });

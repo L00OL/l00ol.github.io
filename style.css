@@ -109,7 +109,7 @@ body {
   z-index: 1;
 }
 
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 700px) {
   .titlebar::before {
     display: none;
   }
