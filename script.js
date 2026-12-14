@@ -1885,7 +1885,7 @@
     spawnSaverLogo(true);
     saverSpawnId = setInterval(() => {
       if (saverOn && saverLogos.length < saverMax) spawnSaverLogo(false);
-    }, 3500);
+    }, 8000);
 
     wakeX = mouseX;
     wakeY = mouseY;
