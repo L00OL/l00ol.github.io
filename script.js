@@ -140,9 +140,6 @@
               'nixos config, amdgpu patches, audio fixes,\n' +
               'and a chain of questionable kernel modules.\n' +
               '\n' +
-              'if your imac sounds like a jet engine,\n' +
-              'this is probably why.\n' +
-              '\n' +
               'modules: audio, bluetooth, power, desktop,\n' +
               'network, services\n' +
               '\n' +
