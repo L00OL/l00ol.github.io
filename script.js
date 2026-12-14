@@ -1839,9 +1839,7 @@
       const word = 'ultrawide';
       const stretched = word.split('').map((c) => c.repeat(5)).join('');
       const fit = Math.max(1, Math.floor(avail / charWidth));
-      let stretchedText = '';
-      while (stretchedText.length < fit) stretchedText += stretched;
-      lines.push(`<span class="dim">${stretchedText.slice(0, fit)}</span>`);
+      lines.push(`<span class="dim">${stretched.slice(0, fit)}</span>`);
     }
 
     return lines;
