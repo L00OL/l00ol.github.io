@@ -1340,15 +1340,11 @@
       });
     } finally {
       for (const s of shards) s.el.remove();
-      terminal.style.visibility = '';
     }
 
-    // fade in like on page load, then the CRT power-on
-    terminal.classList.add('fade-in');
-    await sleep(900);
-    terminal.classList.remove('fade-in');
-
+    // like page load: CRT overlay in place first, window revealed under it
     screenOn();
+    terminal.style.visibility = '';
     await sleep(1150);
 
     smashing = false;
