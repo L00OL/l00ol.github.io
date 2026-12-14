@@ -1786,13 +1786,71 @@
 
   /* ------------------------------------------------------------------ */
 
+  function bootEggs() {
+    const now = new Date();
+    const h = now.getHours();
+    const m = now.getMinutes();
+    const month = now.getMonth() + 1;
+    const date = now.getDate();
+    const day = now.getDay(); // 0=Sun, 5=Fri
+    const ua = navigator.userAgent;
+    const width = window.innerWidth;
+    const lines = [];
+
+    // Friday the 13th
+    if (day === 5 && date === 13) {
+      lines.push('<span class="dim">beware the 13th</span>');
+    }
+
+    // Time-based
+    if (h === 3 && m === 14) {
+      lines.push('<span class="dim">3.14159265...</span>');
+    } else if (h === 13 && m === 37) {
+      lines.push('<span class="a">1337</span>');
+    } else if (h === 4 && m === 20) {
+      lines.push('<span class="dim">chill...</span>');
+    } else if (h === 0 && m === 0) {
+      lines.push('<span class="dim">witching hour</span>');
+    }
+
+    // Date-based
+    if (month === 2 && date === 29) {
+      lines.push('<span class="a">leap day</span>');
+    } else if (month === 4 && date === 1) {
+      lines.push('<span class="dim">april fools!</span>');
+    } else if (month === 12 && date === 25) {
+      lines.push('<span class="a">merry xmas</span>');
+    } else if (month === 10 && date === 31) {
+      lines.push('<span class="dim">boo</span>');
+    } else if (month === 12 && date === 31) {
+      lines.push('<span class="dim">almost midnight</span>');
+    } else if (month === 1 && date === 1) {
+      lines.push('<span class="a">happy new year</span>');
+    }
+
+    // Device-based
+    if (/bot|crawler|spider|crawling/i.test(ua)) {
+      lines.push('<span class="dim">hi googlebot</span>');
+    } else if (/iPad|tablet/i.test(ua)) {
+      lines.push('<span class="dim">is that a tablet?</span>');
+    } else if (/Mobile|Android/i.test(ua) && width < 320) {
+      lines.push('<span class="dim">tiny screen you got there</span>');
+    } else if (width > 2000) {
+      lines.push('<span class="dim">ultrawide? nice.</span>');
+    }
+
+    return lines;
+  }
+
   measure();
   drawBackdrop();
   syncPrompt();
 
   const initialCommand = hashCommand();
+  const eggLines = bootEggs();
 
   if (window.__zerozero_is_404) {
+    if (eggLines.length) write(...eggLines);
     write(
       '4  4  000  4  4',
       '4  4 0  00 4  4',
@@ -1803,9 +1861,11 @@
       `<span class="p">${promptText()}</span>`
     );
   } else if (initialCommand) {
+    if (eggLines.length) write(...eggLines);
     write(`<span class="p">${promptText()}</span>${esc(initialCommand)}`);
     setTimeout(() => execute(initialCommand, true), 1500);
   } else {
+    if (eggLines.length) write(...eggLines);
     write(`<span class="p">${promptText()}</span>help`, COMMANDS.help());
   }
 
