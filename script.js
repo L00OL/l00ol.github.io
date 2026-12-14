@@ -467,6 +467,15 @@
   const linkSummary = (category) =>
     [...new Set(LINKS[category].map(([label]) => label))].join(', ');
 
+  const LINK_SHORT = {
+    p: 'projects',
+    c: 'code',
+    s: 'social',
+    m: 'media',
+    e: 'contact',
+    a: 'all'
+  };
+
   /* ------------------------------------------------------------------ *
    * Commands                                                           *
    * ------------------------------------------------------------------ */
@@ -487,7 +496,7 @@
         helpLine('fastfetch', '', 'system information'),
         helpLine('whoami', '', 'current user'),
         helpLine('about', '', 'a few words'),
-        helpLine('links', '', 'where to find me'),
+        helpLine('links', '[--cat]', 'links by category'),
         helpLine('cmatrix', '', 'indigo rain'),
         helpLine('snake', '', 'eat the dots'),
         helpLine('clear', '', 'clear the screen'),
@@ -729,32 +738,49 @@
 
     links(args) {
       const flag = args[0];
+      const hint = msg("run 'links' to see categories");
 
-      if (!flag || flag === '-h' || flag === '-help' || flag === '--help') {
+      if (!flag || flag === '-h' || flag === '--help') {
+        const row = (short, name, desc) => {
+          const left = `  -${short}, --${name}`;
+          const pad = ' '.repeat(Math.max(2, 18 - left.length));
+          return `  <span class="a">-${short}</span>, <span class="a">--${name}</span>${pad}<span class="dim">${desc}</span>`;
+        };
+
         const lines = [
-          '<span class="dim">usage</span>  links -&lt;category&gt;',
+          '<span class="dim">usage</span>  links --&lt;category&gt;',
+          '<span class="dim">       </span>links -&lt;short&gt;',
           '',
           '<span class="dim">categories</span>'
         ];
 
         for (const name of Object.keys(LINKS)) {
-          const left = `  -${name}`;
-          const pad = ' '.repeat(Math.max(2, 14 - left.length));
-          lines.push(`  <span class="a">-${name}</span>${pad}<span class="dim">${linkSummary(name)}</span>`);
+          const short = Object.keys(LINK_SHORT).find((key) => LINK_SHORT[key] === name);
+          lines.push(row(short, name, linkSummary(name)));
         }
 
-        lines.push('', `  <span class="a">-all</span>${' '.repeat(8)}<span class="dim">every link</span>`);
+        lines.push('', row('a', 'all', 'every link'));
         return lines;
       }
 
-      const key = flag.replace(/^-+/, '').toLowerCase();
+      let key;
 
-      if (key === 'all' || key === 'a') {
+      if (flag.startsWith('--')) {
+        key = flag.slice(2).toLowerCase();
+      } else if (flag.startsWith('-')) {
+        const short = flag.slice(1).toLowerCase();
+        key = short.length === 1 ? LINK_SHORT[short] : undefined;
+        if (!key) return [msg(`links: unrecognized option '${flag}'`), hint];
+      } else {
+        return [msg(`links: unrecognized argument '${flag}'`), hint];
+      }
+
+      if (key === 'all') {
         return Object.keys(LINKS).flatMap((name) => linkRows(name));
       }
 
-      if (!LINKS[key]) {
-        return [msg(`links: ${flag}: no such category`), msg("run 'links' to see categories")];
+      if (!key || !LINKS[key]) {
+        return [msg(`links: unrecognized option '${flag}'`), hint];
       }
 
       return linkRows(key);
