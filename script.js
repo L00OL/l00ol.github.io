@@ -1849,8 +1849,9 @@
 
   const titleEl = document.querySelector('.title');
   if (eggLines.length && titleEl) {
+    const plain = eggLines.map((l) => l.replace(/<[^>]+>/g, ''));
     const origTitle = titleEl.textContent;
-    titleEl.textContent = `(${eggLines.join(', ')})`;
+    titleEl.textContent = `(${plain.join(', ')})`;
     setTimeout(() => { titleEl.textContent = origTitle; }, 8000);
   }
 
