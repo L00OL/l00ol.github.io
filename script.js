@@ -1807,10 +1807,15 @@
   }
 
   let devtoolsOpen = false;
+  let devtoolsBase = null;
   const devtoolsCheck = () => {
-    const open =
-      window.outerWidth - window.innerWidth > 160 ||
-      window.outerHeight - window.innerHeight > 160;
+    const w = window.outerWidth - window.innerWidth;
+    const h = window.outerHeight - window.innerHeight;
+    if (devtoolsBase === null) {
+      devtoolsBase = { w, h };
+      return;
+    }
+    const open = w - devtoolsBase.w > 50 || h - devtoolsBase.h > 50;
     if (open && !devtoolsOpen && typeof viewport !== 'undefined') {
       devtoolsOpen = true;
       console.log(
@@ -1821,8 +1826,9 @@
       try {
         write(msg("you werent supposed to see that."));
       } catch (e) {}
+    } else if (!open) {
+      devtoolsOpen = false;
     }
-    devtoolsOpen = open;
   };
   setInterval(devtoolsCheck, 500);
 
