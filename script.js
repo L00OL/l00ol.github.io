@@ -1748,7 +1748,12 @@
 
   const initialCommand = hashCommand();
 
-  if (initialCommand) {
+  if (window.__zerozero_404_path !== undefined) {
+    const p = window.__zerozero_404_path;
+    write(`<span class="p">${promptText()}</span>cd ${esc(p)}`);
+    write(msg(`cd: ${p}: No such file or directory`));
+    write('', '<span class="dim">type help for a list of commands</span>');
+  } else if (initialCommand) {
     execute(initialCommand);
   } else {
     write(`<span class="p">${promptText()}</span>help`, COMMANDS.help());
