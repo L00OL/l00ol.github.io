@@ -1834,7 +1834,14 @@
     } else if (/Mobile|Android/i.test(ua) && width < 320) {
       lines.push('<span class="dim">tiny screen you got there</span>');
     } else if (width > 2000) {
-      lines.push('<span class="dim">uuuuuuuuulllllllllllltrrrraaaaaawiiiidddddeeeee</span>');
+      const terminal = document.querySelector('.terminal');
+      const avail = terminal ? Math.max(10, terminal.clientWidth - 40) : 400;
+      const word = 'ultrawide';
+      const stretched = word.split('').map((c) => c.repeat(5)).join('');
+      const fit = Math.max(1, Math.floor(avail / charWidth));
+      let stretchedText = '';
+      while (stretchedText.length < fit) stretchedText += stretched;
+      lines.push(`<span class="dim">${stretchedText.slice(0, fit)}</span>`);
     }
 
     return lines;
@@ -1851,7 +1858,7 @@
   if (eggLines.length && titleEl) {
     const plain = eggLines.map((l) => l.replace(/<[^>]+>/g, ''));
     const origTitle = titleEl.textContent;
-    titleEl.textContent = `(${plain.join(', ')})`;
+    titleEl.textContent = plain.join(', ');
     setTimeout(() => { titleEl.textContent = origTitle; }, 8000);
   }
 
