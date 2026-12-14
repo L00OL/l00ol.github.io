@@ -1518,6 +1518,21 @@
     const cols = Math.max(6, Math.floor(width / snakeCellW));
     const playRows = Math.max(6, Math.floor(height / cellH));
 
+    // checkerboard board, rendered once so cells are easy to see
+    const board = document.createElement('canvas');
+    board.width = Math.ceil(cols * snakeCellW * dpr);
+    board.height = Math.ceil(playRows * cellH * dpr);
+    const bctx = board.getContext('2d');
+    bctx.scale(dpr, dpr);
+    bctx.fillStyle = '#000';
+    bctx.fillRect(0, 0, cols * snakeCellW, playRows * cellH);
+    bctx.fillStyle = 'rgba(99, 102, 241, 0.09)';
+    for (let y = 0; y < playRows; y++) {
+      for (let x = 0; x < cols; x++) {
+        if ((x + y) % 2 === 0) bctx.fillRect(x * snakeCellW, y * cellH, snakeCellW, cellH);
+      }
+    }
+
     const snakeBody = [
       { x: Math.floor(cols / 2), y: Math.floor(playRows / 2) },
       { x: Math.floor(cols / 2) - 1, y: Math.floor(playRows / 2) },
@@ -1542,6 +1557,7 @@
     function draw() {
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(board, 0, 0, cols * snakeCellW, playRows * cellH);
 
       ctx.strokeStyle = '#6366f1';
       ctx.lineWidth = 1;
