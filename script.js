@@ -1612,6 +1612,14 @@
     const value = input.value;
     input.value = '';
 
+    if (window.__zerozero_is_404) {
+      const trimmed = value.trim();
+      if (trimmed) {
+        window.location.replace(shareUrl(trimmed));
+      }
+      return;
+    }
+
     if (value.trim()) history.push(value.trim());
 
     try {
@@ -1748,11 +1756,16 @@
 
   const initialCommand = hashCommand();
 
-  if (window.__zerozero_404_path !== undefined) {
-    const p = window.__zerozero_404_path;
-    write(`<span class="p">${promptText()}</span>cd ${esc(p)}`);
-    write(msg(`cd: ${p}: No such file or directory`));
-    write('', '<span class="dim">type help for a list of commands</span>');
+  if (window.__zerozero_is_404) {
+    write(
+      '4  4  000  4  4',
+      '4  4 0  00 4  4',
+      '4444 0 0 0 4444',
+      '   4 00  0    4',
+      '   4  000     4',
+      '',
+      `<span class="p">${promptText()}</span>type a command to open the home page running it`
+    );
   } else if (initialCommand) {
     execute(initialCommand);
   } else {
