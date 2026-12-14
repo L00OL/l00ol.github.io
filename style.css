@@ -116,6 +116,48 @@ body {
   overflow-wrap: anywhere;
 }
 
+.keybar {
+  display: none;
+  flex: 0 0 auto;
+  gap: 6px;
+  padding: 8px 18px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.keybar::-webkit-scrollbar {
+  display: none;
+}
+
+.keybar button {
+  flex: 0 0 auto;
+  min-width: 34px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #0c0c0c;
+  color: var(--dim);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.keybar button:active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.terminal.matrix .keybar,
+.terminal.snake .keybar {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .prompt-line {
   flex: 0 0 auto;
   display: flex;
@@ -171,6 +213,24 @@ body {
   text-decoration: underline;
 }
 
+.ghost {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ghost a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.ghost a:hover {
+  text-decoration: underline;
+}
+
+#nope {
+  cursor: pointer;
+}
+
 ::selection {
   background: var(--accent);
   color: #000;
@@ -187,7 +247,14 @@ body {
   }
 
   .terminal {
+    height: 100%;
     border-radius: 4px;
+  }
+}
+
+@media (max-width: 700px), (pointer: coarse) {
+  .keybar {
+    display: flex;
   }
 }
 

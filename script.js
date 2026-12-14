@@ -38,6 +38,11 @@
           '  cat projects/outrunmc/README.md\n' +
           '  links\n' +
           '\n' +
+          'extras:\n' +
+          '  sudo make me a sandwich\n' +
+          '  share links -s\n' +
+          '  #links -s in the address bar\n' +
+          '\n' +
           'the files in ~/site are the real ones this page is made of.\n',
 
         '.bashrc':
@@ -64,6 +69,7 @@
           'index.html': source('index.html'),
           'style.css': source('style.css'),
           'script.js': source('script.js'),
+          '404.html': source('404.html'),
           'site.webmanifest': source('site.webmanifest'),
           'favicon.ico': binaryFile('16/32/48 ico'),
           'icon.png': binaryFile('512x512 png'),
@@ -169,6 +175,27 @@
   function binaryFile(note) {
     return async () => `binary file — ${note}`;
   }
+
+  function shareUrl(command) {
+    const where = window.location || {};
+    const origin =
+      where.origin && where.origin !== 'null' ? where.origin : 'https://zerozero.lol';
+    const path = where.pathname || '/';
+    return `${origin}${path}#${encodeURIComponent(command)}`;
+  }
+
+  function hashCommand() {
+    const raw = (window.location && window.location.hash) || '';
+    if (!raw || raw === '#') return '';
+
+    try {
+      return decodeURIComponent(raw.slice(1)).trim();
+    } catch {
+      return raw.slice(1).trim();
+    }
+  }
+
+  const quoteArg = (arg) => (/\s/.test(arg) ? `"${arg}"` : arg);
 
   function browserName() {
     const ua = navigator.userAgent;
@@ -486,7 +513,7 @@
         '<span class="dim">filesystem</span>',
         helpLine('ls', '[-a]', 'list files'),
         helpLine('cd', '<dir>', 'change directory'),
-        helpLine('pwd', '', 'print working directory'),
+        helpLine('pwd', '', 'print directory'),
         helpLine('cat', '<file>', 'print a file'),
         helpLine('grep', '<pat> <file>', 'search text'),
         helpLine('find', '<pat>', 'find files by name'),
@@ -502,7 +529,7 @@
         helpLine('clear', '', 'clear the screen'),
         helpLine('date', '', 'current time'),
         '',
-        '<span class="dim">history: ↑ / ↓    autocomplete: tab    scroll: wheel / pgup / pgdn</span>'
+        '<span class="dim">history: ↑ / ↓    autocomplete: tab    scroll: wheel / pgup / pgdn    hidden: sudo, share</span>'
       ];
     },
 
@@ -734,6 +761,43 @@
         '<span class="dim">mail </span> L00OL@icloud.com',
         '<span class="dim">site </span> zerozero.lol'
       ];
+    },
+
+    sudo(args) {
+      const command = args.join(' ').trim();
+      if (!command) return [msg('usage: sudo <command>')];
+      if (command === 'make me a sandwich') return ['okay.'];
+
+      write(msg('[sudo] password for lol:'));
+      return sleep(650).then(() => [
+        msg('lol is not in the sudoers file.  This incident will be reported.')
+      ]);
+    },
+
+    share(args) {
+      const typed = args.map(quoteArg).join(' ').trim();
+      const last =
+        history[history.length - 1] === 'share'
+          ? history[history.length - 2]
+          : history[history.length - 1];
+      const command = typed || last || '';
+
+      if (!command || command === 'share') return [msg('share: nothing to share')];
+
+      const url = shareUrl(command);
+      const lines = [
+        `<span class="dim">share</span>  ${link(url, esc(url))}`,
+        msg('open or send it — the command runs on load')
+      ];
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(
+          () => write(msg('copied to clipboard')),
+          () => {}
+        );
+      }
+
+      return lines;
     },
 
     links(args) {
@@ -1306,6 +1370,12 @@
         return;
       }
 
+      if (event.ctrlKey && event.key === 'c') {
+        event.preventDefault();
+        stop();
+        return;
+      }
+
       if (event.key === 'ArrowUp' && dir.y === 0) nextDir = { x: 0, y: -1 };
       else if (event.key === 'ArrowDown' && dir.y === 0) nextDir = { x: 0, y: 1 };
       else if (event.key === 'ArrowLeft' && dir.x === 0) nextDir = { x: -1, y: 0 };
@@ -1484,6 +1554,53 @@
    * Input                                                              *
    * ------------------------------------------------------------------ */
 
+  function completeInput() {
+    const value = input.value;
+    const space = value.lastIndexOf(' ');
+    const completingPath = space !== -1;
+
+    const token = completingPath ? value.slice(space + 1) : value;
+    const completed = completingPath ? completePath(token) : completeCommand(token);
+
+    input.value = value.slice(0, completingPath ? space + 1 : 0) + completed;
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+
+  function historyPrev() {
+    if (!history.length) return;
+    if (index === history.length) draft = input.value;
+    if (index > 0) index--;
+
+    input.value = history[index];
+    input.setSelectionRange(input.value.length, input.value.length);
+    scrollToBottom();
+  }
+
+  function historyNext() {
+    if (!history.length) return;
+
+    if (index < history.length - 1) {
+      index++;
+      input.value = history[index];
+    } else {
+      index = history.length;
+      input.value = draft;
+    }
+
+    input.setSelectionRange(input.value.length, input.value.length);
+    scrollToBottom();
+  }
+
+  function cancelLine() {
+    write(
+      `<span class="p">${promptText()}</span>${esc(input.value)}<span class="dim">^C</span>`
+    );
+    input.value = '';
+    index = history.length;
+    draft = '';
+    scrollToBottom();
+  }
+
   form.addEventListener('submit', (event) => {
     event.preventDefault();
 
@@ -1534,40 +1651,16 @@
       scrollBy(-1);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      if (!history.length) return;
-
-      if (index === history.length) draft = input.value;
-      if (index > 0) index--;
-
-      input.value = history[index];
-      input.setSelectionRange(input.value.length, input.value.length);
-      scrollToBottom();
+      historyPrev();
     } else if (event.key === 'ArrowDown') {
       event.preventDefault();
-      if (!history.length) return;
-
-      if (index < history.length - 1) {
-        index++;
-        input.value = history[index];
-      } else {
-        index = history.length;
-        input.value = draft;
-      }
-
-      input.setSelectionRange(input.value.length, input.value.length);
-      scrollToBottom();
+      historyNext();
     } else if (event.key === 'Tab') {
       event.preventDefault();
-
-      const value = input.value;
-      const space = value.lastIndexOf(' ');
-      const completingPath = space !== -1;
-
-      const token = completingPath ? value.slice(space + 1) : value;
-      const completed = completingPath ? completePath(token) : completeCommand(token);
-
-      input.value = value.slice(0, completingPath ? space + 1 : 0) + completed;
-      input.setSelectionRange(input.value.length, input.value.length);
+      completeInput();
+    } else if (event.key === 'c' && event.ctrlKey) {
+      event.preventDefault();
+      cancelLine();
     } else if (event.key === 'l' && event.ctrlKey) {
       event.preventDefault();
       rows = [];
@@ -1575,6 +1668,25 @@
       render();
     }
   });
+
+  const keybar = document.getElementById('keybar');
+
+  if (keybar) {
+    keybar.addEventListener('pointerdown', (event) => {
+      const button = event.target.closest && event.target.closest('button[data-key]');
+      if (!button) return;
+
+      event.preventDefault();
+
+      const key = button.dataset.key;
+      if (key === 'tab') completeInput();
+      else if (key === 'up') historyPrev();
+      else if (key === 'down') historyNext();
+      else if (key === 'ctrl-c') cancelLine();
+
+      input.focus();
+    });
+  }
 
   input.addEventListener('input', () => {
     if (offset > 0) scrollToBottom();
@@ -1614,6 +1726,11 @@
   window.addEventListener('resize', measure);
   window.addEventListener('resize', drawBackdrop);
 
+  window.addEventListener('hashchange', () => {
+    const command = hashCommand();
+    if (command) execute(command);
+  });
+
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(() => measure()).observe(screen);
   }
@@ -1623,7 +1740,15 @@
   measure();
   drawBackdrop();
   syncPrompt();
-  write(`<span class="p">${promptText()}</span>help`, COMMANDS.help());
+
+  const initialCommand = hashCommand();
+
+  if (initialCommand) {
+    execute(initialCommand);
+  } else {
+    write(`<span class="p">${promptText()}</span>help`, COMMANDS.help());
+  }
+
   input.focus();
 
   const reduceMotion =

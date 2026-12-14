@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>404 — zerozero.lol</title>
+  <meta name="theme-color" content="#0a0a0a">
+  <link rel="icon" href="/favicon.ico?v=2" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png?v=2">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
+  <link rel="stylesheet" href="/style.css?v=42">
+</head>
+<body>
+  <canvas id="backdrop" class="backdrop on" aria-hidden="true"></canvas>
+  <main class="terminal">
+    <header class="titlebar">
+      <span class="title">zerozero.lol</span>
+    </header>
+    <div class="screen">
+      <div class="viewport">
+        <div class="row"><span class="p">lol@zerozero:~$</span> cd <span id="path">/</span></div>
+        <div class="row dim" id="error"></div>
+        <div class="row">&nbsp;</div>
+        <div class="row"><span class="a" id="nope">404</span> this page does not exist.</div>
+        <div class="row dim" id="snark">&nbsp;</div>
+        <div class="row">&nbsp;</div>
+        <div class="row dim">try <a href="/">cd ~</a> or <a href="/">ls /</a></div>
+        <div class="row dim" data-void hidden>you found the void.</div>
+        <div class="row" data-void hidden><span class="a">flag{thr33_z3r0s}</span></div>
+        <div class="row dim" data-void hidden>no prize. only the satisfaction.</div>
+      </div>
+    </div>
+    <div class="prompt-line">
+      <span class="prompt">lol@zerozero:~$ </span>
+      <span class="ghost"><a href="/">help</a></span>
+    </div>
+  </main>
+  <script>
+    (() => {
+      const backdrop = document.getElementById('backdrop');
+      const ctx = backdrop.getContext('2d');
+
+      const drawBackdrop = () => {
+        const dpr = window.devicePixelRatio || 1;
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+
+        backdrop.width = Math.floor(width * dpr);
+        backdrop.height = Math.floor(height * dpr);
+        backdrop.style.width = `${width}px`;
+        backdrop.style.height = `${height}px`;
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+
+        const size = Math.max(48, Math.min(width, height) * 0.08);
+        const charW = size * 0.55;
+        const stepY = size * 1.35;
+        const family = getComputedStyle(document.body).fontFamily;
+        const radius = Math.hypot(width, height) / 2 + size * 2;
+        const repeats = Math.ceil((radius * 2) / (charW * 4)) + 1;
+        const text = 'L' + '00OL'.repeat(repeats);
+
+        ctx.font = `${size}px ${family}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+
+        ctx.save();
+        ctx.translate(width / 2, height / 2);
+        ctx.rotate((20 * Math.PI) / 180);
+
+        for (let y = -radius; y <= radius; y += stepY) {
+          const alpha = 0.06 + Math.random() * 0.07;
+          ctx.fillStyle = `rgba(99, 102, 241, ${alpha.toFixed(3)})`;
+          ctx.fillText(text, -radius, y);
+        }
+
+        ctx.restore();
+      };
+
+      drawBackdrop();
+      window.addEventListener('resize', drawBackdrop);
+
+      const path = (() => {
+        try {
+          return decodeURIComponent(window.location.pathname) || '/';
+        } catch {
+          return window.location.pathname || '/';
+        }
+      })();
+
+      document.getElementById('path').textContent = path;
+      document.getElementById('error').textContent = `cd: ${path}: No such file or directory`;
+
+      const probes = [
+        [/\/(wp-admin|wp-login|wp-content|xmlrpc)/, 'this is not a wordpress.'],
+        [/\/\.env/, 'nice try. no secrets here.'],
+        [/\/\.git/, 'nice try. the source is on github anyway.'],
+        [/\/(admin|administrator|phpmyadmin|cpanel)/, 'there is no admin panel. there is barely a website.'],
+        [/\/(api|graphql)(\/|$)/, 'the api is a filesystem and it is full.'],
+        [/\/\.aws/, 'wrong cloud.'],
+        [/\/(backup|backups|db|dump|config)(\/|$)/, 'no backups. only regrets.'],
+        [/flag/, 'flag{thr33_z3r0s}']
+      ];
+
+      const lower = path.toLowerCase();
+      const hit = probes.find(([pattern]) => pattern.test(lower));
+      if (hit) document.getElementById('snark').textContent = hit[1];
+
+      let revealed = false;
+
+      const reveal = () => {
+        if (revealed) return;
+        revealed = true;
+
+        document.querySelectorAll('[data-void]').forEach((el) => {
+          el.hidden = false;
+        });
+
+        document.title = 'you found the void';
+      };
+
+      const konami = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
+      let keys = [];
+
+      window.addEventListener('keydown', (event) => {
+        keys.push(event.key);
+        keys = keys.slice(-konami.length);
+        if (keys.join(',') === konami.join(',')) reveal();
+      });
+
+      let clicks = 0;
+      document.getElementById('nope').addEventListener('click', () => {
+        if (++clicks >= 3) reveal();
+      });
+    })();
+  </script>
+</body>
+</html>
