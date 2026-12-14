@@ -1834,7 +1834,7 @@
     } else if (/Mobile|Android/i.test(ua) && width < 320) {
       lines.push('<span class="dim">tiny screen you got there</span>');
     } else if (width > 2000) {
-      lines.push('<span class="dim">ultrawide? nice.</span>');
+      lines.push('<span class="dim">uuuuuuuuulllllllllllltrrrraaaaaawiiiidddddeeeee</span>');
     }
 
     return lines;
