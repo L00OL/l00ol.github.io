@@ -1913,7 +1913,7 @@
 
     const bounceThrow = () => {
       const r = throwTerminal.getBoundingClientRect();
-      if (r.width < window.innerWidth) {
+      if (throwTerminal.offsetWidth < window.innerWidth) {
         if (r.left < 0) {
           tPos.x += -r.left;
           tVel.x = Math.abs(tVel.x) * 0.9;
@@ -1922,7 +1922,7 @@
           tVel.x = -Math.abs(tVel.x) * 0.9;
         }
       }
-      if (r.height < window.innerHeight) {
+      if (throwTerminal.offsetHeight < window.innerHeight) {
         if (r.top < 0) {
           tPos.y += -r.top;
           tVel.y = Math.abs(tVel.y) * 0.9;
@@ -1931,6 +1931,69 @@
           tVel.y = -Math.abs(tVel.y) * 0.9;
         }
       }
+    };
+
+    const throwInsidePos = () => {
+      const r = throwTerminal.getBoundingClientRect();
+      let x = tPos.x;
+      let y = tPos.y;
+      let outside = false;
+      if (throwTerminal.offsetWidth < window.innerWidth) {
+        if (r.left < 0) {
+          x += -r.left;
+          outside = true;
+        } else if (r.right > window.innerWidth) {
+          x -= r.right - window.innerWidth;
+          outside = true;
+        }
+      }
+      if (throwTerminal.offsetHeight < window.innerHeight) {
+        if (r.top < 0) {
+          y += -r.top;
+          outside = true;
+        } else if (r.bottom > window.innerHeight) {
+          y -= r.bottom - window.innerHeight;
+          outside = true;
+        }
+      }
+      return outside ? { x, y } : null;
+    };
+
+    const glideInsideThrow = () => {
+      const target = throwInsidePos();
+      if (!target) return false;
+      stopThrow();
+      const fromX = tPos.x;
+      const fromY = tPos.y;
+      const t0 = performance.now();
+      const dur = reduceThrow ? 0 : 650;
+      tLast = t0;
+      const stepIn = (now) => {
+        if (tDrag) return;
+        const dt = Math.min(3, Math.max(0.1, (now - tLast) / 16.7 || 1));
+        tLast = now;
+        const t = dur ? Math.min(1, (now - t0) / dur) : 1;
+        const e = 1 - Math.pow(1 - t, 3);
+        tPos.x = fromX + (target.x - fromX) * e;
+        tPos.y = fromY + (target.y - fromY) * e;
+        tVel.x = 0;
+        tVel.y = 0;
+        stepThrowRot(dt);
+        applyThrow();
+        if (t < 1) {
+          tFrame = requestAnimationFrame(stepIn);
+          return;
+        }
+        if (Math.abs(tRot) < 0.08 && Math.abs(tRotVel) < 0.02) {
+          tRot = 0;
+          tRotVel = 0;
+          applyThrow();
+          return;
+        }
+        tFrame = requestAnimationFrame(stepIn);
+      };
+      tFrame = requestAnimationFrame(stepIn);
+      return true;
     };
 
     const flyThrow = (now) => {
@@ -1954,7 +2017,6 @@
         tRot = 0;
         tRotVel = 0;
         applyThrow();
-        armHomeTimer();
         return;
       }
       tFrame = requestAnimationFrame(flyThrow);
@@ -2005,56 +2067,8 @@
       tFrame = requestAnimationFrame(step);
     };
 
-    let tHomeTimer = 0;
-
-    const armHomeTimer = () => {
-      clearTimeout(tHomeTimer);
-      if (reduceThrow) return;
-      tHomeTimer = setTimeout(startHoming, 3000);
-    };
-
-    const startHoming = () => {
-      if (tDrag || tFlying) {
-        armHomeTimer();
-        return;
-      }
-      stopThrow();
-      const fromX = tPos.x;
-      const fromY = tPos.y;
-      const t0 = performance.now();
-      const dur = 2000;
-      tLast = t0;
-      const stepHome = (now) => {
-        if (tDrag) return;
-        const dt = Math.min(3, Math.max(0.1, (now - tLast) / 16.7 || 1));
-        tLast = now;
-        const t = Math.min(1, (now - t0) / dur);
-        const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-        tPos.x = fromX * (1 - e);
-        tPos.y = fromY * (1 - e);
-        tVel.x = 0;
-        tVel.y = 0;
-        stepThrowRot(dt);
-        applyThrow();
-        if (t < 1) {
-          tFrame = requestAnimationFrame(stepHome);
-          return;
-        }
-        if (Math.abs(tRot) < 0.08 && Math.abs(tRotVel) < 0.02) {
-          tPos.x = 0;
-          tPos.y = 0;
-          tRot = 0;
-          tRotVel = 0;
-          applyThrow();
-          return;
-        }
-        tFrame = requestAnimationFrame(stepHome);
-      };
-      tFrame = requestAnimationFrame(stepHome);
-    };
-
     throwBar.addEventListener('pointerdown', (event) => {
-      clearTimeout(tHomeTimer);
+      if (event.pointerType === 'touch') return;
       stopThrow();
       event.preventDefault();
       try {
@@ -2089,24 +2103,28 @@
       if (!tDrag || event.pointerId !== tDrag.id) return;
       tDrag = null;
       document.body.style.cursor = '';
-      bounceThrow();
-      applyThrow();
-      launchThrow();
+      if (!glideInsideThrow()) {
+        bounceThrow();
+        applyThrow();
+        launchThrow();
+      }
       if (event.pointerType !== 'touch') setTimeout(() => input.focus(), 0);
     };
     throwBar.addEventListener('pointerup', endThrowDrag);
     throwBar.addEventListener('pointercancel', endThrowDrag);
 
     throwBar.addEventListener('dblclick', (event) => {
+      if (event.pointerType === 'touch') return;
       event.preventDefault();
       recenterThrow();
     });
 
     window.addEventListener('resize', () => {
       stopThrow();
-      bounceThrow();
-      applyThrow();
-      armHomeTimer();
+      if (!glideInsideThrow()) {
+        bounceThrow();
+        applyThrow();
+      }
     });
   }
 
