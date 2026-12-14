@@ -1801,7 +1801,7 @@
       `<span class="p">${promptText()}</span>`
     );
   } else if (initialCommand) {
-    setTimeout(() => execute(initialCommand), 1000);
+    setTimeout(() => execute(initialCommand), 2000);
   } else {
     write(`<span class="p">${promptText()}</span>help`, COMMANDS.help());
   }
