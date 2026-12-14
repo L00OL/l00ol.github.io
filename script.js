@@ -80,7 +80,7 @@
 
         '.vault': {
           'flag.txt':
-            'flag{thr33_z3r0s}\n' +
+            'flag{tw0_z3r0s}\n' +
             '\n' +
             'you found the vault.\n' +
             'there is no prize, only the satisfaction\n' +
