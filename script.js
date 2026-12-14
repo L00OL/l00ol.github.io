@@ -17,31 +17,33 @@
     '  ╩═╝ ╚═╝ ╚═╝ ╚═╝ ╩═╝'
   ];
 
-  /* ------------------------------------------------------------------ *
-   * Filesystem                                                         *
-   * An object is a directory, a string is a file. Add or edit freely.  *
-   * ------------------------------------------------------------------ */
+// filesystem
   const FS = {
     home: {
       lol: {
         'README.md':
-          'zerozero.lol\n' +
+          '# L00OL\n' +
           '\n' +
-          'a personal terminal on the internet.\n' +
-          'everything here is a fake filesystem, except the site itself.\n' +
+          'I make things with computers.\n' +
           '\n' +
-          'main project: outrunmc.com\n' +
+          'Mostly software, systems, and occasionally\n' +
+          'things that probably did not need to be built.\n' +
           '\n' +
-          'start with:\n' +
+          'Interested in Linux, programming, generative\n' +
+          'music, game design, and figuring out how\n' +
+          'things work.\n' +
+          '\n' +
+          'This filesystem contains some of my projects,\n' +
+          'experiments, and other things.\n' +
+          '\n' +
+          'starter commands:\n' +
           '  ls\n' +
           '  cd projects/outrunmc\n' +
           '  cat projects/outrunmc/README.md\n' +
+          '  cat setup.md\n' +
           '  links\n' +
-          '\n' +
-          'extras:\n' +
-          '  sudo make me a sandwich\n' +
-          '  share links -s\n' +
-          '  #links -s in the address bar\n' +
+          '  fastfetch\n' +
+          '  help\n' +
           '\n' +
           'the files in ~/site are the real ones this page is made of.\n',
 
@@ -49,6 +51,8 @@
           "export PS1='\\u@\\h:\\w\\$ '\n" +
           "export EDITOR=nano\n" +
           "alias ll='ls -a'\n",
+
+        'setup.md': source('setup.md'),
 
         '.config': {
           'terminal.toml':
@@ -71,6 +75,7 @@
           'script.js': source('script.js'),
           '404.html': source('404.html'),
           'site.webmanifest': source('site.webmanifest'),
+          'setup.md': source('setup.md'),
           'favicon.ico': binaryFile('16/32/48 ico'),
           'icon.png': binaryFile('512x512 png'),
           'icon-32.png': binaryFile('32x32 png'),
@@ -108,46 +113,64 @@
             'README.md':
               'outrunmc.com\n' +
               '\n' +
-              'a minecraft survival challenge. one player, one world, one way out.\n' +
+              'one player, one world, one way out.\n' +
               'escape the confined world before the Overseer catches you.\n' +
+              '\n' +
+              'a velocity proxy hot-swaps between two papermc servers.\n' +
+              'one serves, the other resets + pre-generates.\n' +
+              'an overseer bot hunts you down as you progress.\n' +
+              'escape through the end portal to win.\n' +
               '\n' +
               'join:\n' +
               '  play.outrunmc.com\n' +
               '\n' +
-              'modes: quick / live / practice / co-op\n' +
               'java 1.21.11+\n' +
+              'fixed seed: outrun\n' +
+              'world border: 750 radius\n' +
               '\n' +
               'streams:\n' +
               '  twitch.tv/outrunmc\n'
           },
 
-          'imac-linux': {
+                    'imac-linux': {
             'README.md':
               'github.com/L00OL/imac-linux\n' +
               '\n' +
-              'linux on imac.\n'
-          }
+              'linux on imac.\n' +
+              'nixos config, amdgpu patches, audio fixes,\n' +
+              'and a chain of questionable kernel modules.\n' +
+              '\n' +
+              'if your imac sounds like a jet engine,\n' +
+              'this is probably why.\n' +
+              '\n' +
+              'modules: audio, bluetooth, power, desktop,\n' +
+              'network, services\n' +
+              '\n' +
+              'patches: amdgpu-5k stitch layer 7,\n' +
+              'hide slave, lean core 7.2.x\n',
+          },
         },
 
         notes: {
           'ideas.md':
             '- outrunmc.com is the main project\n' +
             '- zerozero.lol is this terminal site\n' +
+            '- imac-linux keeps me sane\n' +
             '- keep it ugly on purpose\n',
           '2026-12-13.md':
             '13 dec 2026\n' +
             '\n' +
             'domain zerozero.lol. researched, not yet registered.\n' +
             'outrunmc.com added to projects.\n' +
-            'dummy projects removed.\n'
+            'dummy projects removed.\n' +
+            'readmes rewritten.\n' +
+            'setup.md added.\n'
         }
       }
     }
   };
 
-  /* ------------------------------------------------------------------ *
-   * Helpers                                                            *
-   * ------------------------------------------------------------------ */
+// helpers
 
   const esc = (text) =>
     String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -284,9 +307,7 @@
     promptLabel.textContent = promptText();
   }
 
-  /* ------------------------------------------------------------------ *
-   * Output buffer — a fixed number of rows, oldest lines fall off      *
-   * ------------------------------------------------------------------ */
+// output buffer
 
   let cwd = HOME;
   let rows = [];
@@ -503,9 +524,7 @@
     a: 'all'
   };
 
-  /* ------------------------------------------------------------------ *
-   * Commands                                                           *
-   * ------------------------------------------------------------------ */
+// commands
 
   const COMMANDS = {
     help() {
@@ -761,7 +780,13 @@
       return [
         `Hi, I'm L00OL.`,
         '',
-        'i like making things, learning how they work, and occasionally getting carried away with side projects.',
+        'i make things with computers.',
+        '',
+        'mostly software, systems, and occasionally',
+        'things that probably did not need to be built.',
+        '',
+        'linux, programming, generative music,',
+        'game design, and figuring out how things work.',
         '',
         '<span class="dim">mail </span> L00OL@icloud.com',
         '<span class="dim">site </span> zerozero.lol'
@@ -887,9 +912,7 @@
 
   };
 
-  /* ------------------------------------------------------------------ *
-   * Execution                                                          *
-   * ------------------------------------------------------------------ */
+// execution
 
   function tokenize(value) {
     const tokens = [];
@@ -943,9 +966,7 @@
     }
   }
 
-  /* ------------------------------------------------------------------ *
-   * rm -rf /                                                           *
-   * ------------------------------------------------------------------ */
+// rm -rf /
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -1088,9 +1109,7 @@
     window.location.replace('about:blank');
   }
 
-  /* ------------------------------------------------------------------ *
-   * cmatrix                                                            *
-   * ------------------------------------------------------------------ */
+// cmatrix
 
   function matrixRain() {
     if (matrixRunning) return;
@@ -1217,9 +1236,7 @@
     frame = requestAnimationFrame(draw);
   }
 
-  /* ------------------------------------------------------------------ *
-   * Snake                                                              *
-   * ------------------------------------------------------------------ */
+// snake
 
   function snakeGame() {
     if (snakeRunning || matrixRunning) return;
@@ -1463,9 +1480,7 @@
     frame = requestAnimationFrame(loop);
   }
 
-  /* ------------------------------------------------------------------ *
-   * CRT power-on                                                       *
-   * ------------------------------------------------------------------ */
+// crt power-on
 
   function screenOn() {
     const reduce =
@@ -1492,9 +1507,7 @@
     setTimeout(() => input.focus(), 1100);
   }
 
-  /* ------------------------------------------------------------------ *
-   * Background                                                         *
-   * ------------------------------------------------------------------ */
+// background
 
   let backdropAngle = null;
 
@@ -1552,9 +1565,7 @@
     if (backdrop) backdrop.classList.add('on');
   }
 
-  /* ------------------------------------------------------------------ *
-   * Autocomplete                                                       *
-   * ------------------------------------------------------------------ */
+// autocomplete
 
   function completeCommand(token) {
     const names = Object.keys(COMMANDS).filter((name) => name.startsWith(token));
@@ -1587,9 +1598,7 @@
     return head + prefix;
   }
 
-  /* ------------------------------------------------------------------ *
-   * Input                                                              *
-   * ------------------------------------------------------------------ */
+// input
 
   function completeInput() {
     const value = input.value;
@@ -1784,7 +1793,7 @@
     new ResizeObserver(() => measure()).observe(screen);
   }
 
-  /* ------------------------------------------------------------------ */
+// boot eggs
 
   function bootEggs() {
     const now = new Date();
