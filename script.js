@@ -913,6 +913,17 @@
       return [];
     },
 
+    dvd() {
+      const reduce =
+        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduce) {
+        write(msg('dvd: animation disabled (prefers-reduced-motion)'));
+        return [];
+      }
+      startScreensaver();
+      return [];
+    },
+
     break() {
       smashWindow();
       return [];
@@ -1766,6 +1777,255 @@
     input.blur();
     setTimeout(() => input.focus(), 1100);
   }
+
+// dvd screensaver (idle, or the hidden dvd command)
+// logos spawn over time and bounce off the walls and each other
+
+  const saverColors = ['#6366f1', '#e9eaff', '#818cf8', '#c7d2fe', '#a5b4fc'];
+  let saverOn = false;
+  let saverEl = null;
+  let saverLogos = [];
+  let saverMax = 12;
+  let saverSpawnId = 0;
+  let saverRaf = 0;
+  let saverLast = 0;
+  let idleSince = performance.now();
+  let mouseX = 0;
+  let mouseY = 0;
+  let mouseSeen = false;
+  let wakeX = 0;
+  let wakeY = 0;
+
+  function pokeIdle() {
+    idleSince = performance.now();
+  }
+
+  function cycleSaverColor(logo) {
+    logo.colorIdx = (logo.colorIdx + 1) % saverColors.length;
+    logo.el.style.color = saverColors[logo.colorIdx];
+  }
+
+  function spawnSaverLogo(atCenter) {
+    const el = document.createElement('div');
+    el.className = 'dvd-logo';
+    el.textContent = 'L00OL';
+    saverEl.appendChild(el);
+
+    const logo = {
+      el,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      w: el.offsetWidth,
+      h: el.offsetHeight,
+      colorIdx: Math.floor(Math.random() * saverColors.length)
+    };
+    el.style.color = saverColors[logo.colorIdx];
+
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const spd = () => 70 + Math.random() * 80;
+    const dir = () => (Math.random() < 0.5 ? -1 : 1);
+
+    if (atCenter) {
+      logo.x = Math.max(0, (W - logo.w) / 2);
+      logo.y = Math.max(0, (H - logo.h) / 2);
+      logo.vx = 120;
+      logo.vy = 85;
+    } else {
+      const side = Math.floor(Math.random() * 4);
+      if (side === 0) {
+        logo.x = 0;
+        logo.y = Math.random() * Math.max(0, H - logo.h);
+        logo.vx = 110 + Math.random() * 70;
+        logo.vy = dir() * spd();
+      } else if (side === 1) {
+        logo.x = Math.max(0, W - logo.w);
+        logo.y = Math.random() * Math.max(0, H - logo.h);
+        logo.vx = -(110 + Math.random() * 70);
+        logo.vy = dir() * spd();
+      } else if (side === 2) {
+        logo.x = Math.random() * Math.max(0, W - logo.w);
+        logo.y = 0;
+        logo.vx = dir() * spd();
+        logo.vy = 110 + Math.random() * 70;
+      } else {
+        logo.x = Math.random() * Math.max(0, W - logo.w);
+        logo.y = Math.max(0, H - logo.h);
+        logo.vx = dir() * spd();
+        logo.vy = -(110 + Math.random() * 70);
+      }
+    }
+
+    saverLogos.push(logo);
+    return logo;
+  }
+
+  function startScreensaver() {
+    if (saverOn || snakeRunning || matrixRunning || smashing || busy) return false;
+
+    const reduce =
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) return false;
+
+    saverOn = true;
+    saverEl = document.createElement('div');
+    saverEl.className = 'dvd-saver';
+    saverEl.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(saverEl);
+    saverLogos = [];
+
+    saverMax = Math.max(
+      6,
+      Math.min(30, Math.floor((window.innerWidth * window.innerHeight) / 70000))
+    );
+    spawnSaverLogo(true);
+    saverSpawnId = setInterval(() => {
+      if (saverOn && saverLogos.length < saverMax) spawnSaverLogo(false);
+    }, 3500);
+
+    wakeX = mouseX;
+    wakeY = mouseY;
+    saverLast = performance.now();
+
+    const step = (now) => {
+      if (!saverOn) return;
+      const dt = Math.min(0.05, Math.max(0, (now - saverLast) / 1000));
+      saverLast = now;
+
+      const maxXOf = (l) => Math.max(0, window.innerWidth - l.w);
+      const maxYOf = (l) => Math.max(0, window.innerHeight - l.h);
+
+      for (const l of saverLogos) {
+        l.w = l.el.offsetWidth || l.w;
+        l.h = l.el.offsetHeight || l.h;
+        l.x += l.vx * dt;
+        l.y += l.vy * dt;
+        if (l.x < 0) {
+          l.x = 0;
+          l.vx = Math.abs(l.vx);
+          cycleSaverColor(l);
+        } else if (l.x > maxXOf(l)) {
+          l.x = maxXOf(l);
+          l.vx = -Math.abs(l.vx);
+          cycleSaverColor(l);
+        }
+        if (l.y < 0) {
+          l.y = 0;
+          l.vy = Math.abs(l.vy);
+          cycleSaverColor(l);
+        } else if (l.y > maxYOf(l)) {
+          l.y = maxYOf(l);
+          l.vy = -Math.abs(l.vy);
+          cycleSaverColor(l);
+        }
+      }
+
+      // logos bounce off each other (equal mass: swap velocity along the hit axis)
+      for (let i = 0; i < saverLogos.length; i++) {
+        for (let j = i + 1; j < saverLogos.length; j++) {
+          const a = saverLogos[i];
+          const b = saverLogos[j];
+          const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+          if (ox <= 0) continue;
+          const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+          if (oy <= 0) continue;
+
+          if (ox < oy) {
+            const dir = b.x + b.w / 2 >= a.x + a.w / 2 ? 1 : -1;
+            const push = ox / 2 + 0.1;
+            a.x -= dir * push;
+            b.x += dir * push;
+            if ((a.vx - b.vx) * dir > 0) {
+              const t = a.vx;
+              a.vx = b.vx;
+              b.vx = t;
+              cycleSaverColor(a);
+              cycleSaverColor(b);
+            }
+          } else {
+            const dir = b.y + b.h / 2 >= a.y + a.h / 2 ? 1 : -1;
+            const push = oy / 2 + 0.1;
+            a.y -= dir * push;
+            b.y += dir * push;
+            if ((a.vy - b.vy) * dir > 0) {
+              const t = a.vy;
+              a.vy = b.vy;
+              b.vy = t;
+              cycleSaverColor(a);
+              cycleSaverColor(b);
+            }
+          }
+        }
+      }
+
+      for (const l of saverLogos) {
+        l.x = Math.max(0, Math.min(l.x, maxXOf(l)));
+        l.y = Math.max(0, Math.min(l.y, maxYOf(l)));
+        l.el.style.transform = `translate(${l.x}px, ${l.y}px)`;
+      }
+
+      saverRaf = requestAnimationFrame(step);
+    };
+    saverRaf = requestAnimationFrame(step);
+    return true;
+  }
+
+  function stopScreensaver() {
+    if (!saverOn) return;
+    saverOn = false;
+    cancelAnimationFrame(saverRaf);
+    clearInterval(saverSpawnId);
+    if (saverEl) saverEl.remove();
+    saverEl = null;
+    saverLogos = [];
+    pokeIdle();
+  }
+
+  // the wake key/click is swallowed so it can't submit a half-typed command
+  window.addEventListener('keydown', (event) => {
+    if (saverOn) {
+      stopScreensaver();
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    pokeIdle();
+  }, true);
+
+  window.addEventListener('pointerdown', (event) => {
+    if (saverOn) {
+      stopScreensaver();
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    pokeIdle();
+  }, true);
+
+  window.addEventListener('mousemove', (event) => {
+    mouseX = event.clientX;
+    mouseY = event.clientY;
+    if (saverOn) {
+      // first tracked position only sets the wake baseline
+      if (!mouseSeen) {
+        wakeX = mouseX;
+        wakeY = mouseY;
+      } else if (Math.hypot(mouseX - wakeX, mouseY - wakeY) > 8) {
+        stopScreensaver();
+      }
+    }
+    mouseSeen = true;
+    pokeIdle();
+  });
+
+  window.addEventListener('wheel', () => {
+    if (saverOn) stopScreensaver();
+    pokeIdle();
+  }, { passive: true });
+
+  setInterval(() => {
+    if (!saverOn && performance.now() - idleSince >= 30000) startScreensaver();
+  }, 1000);
 
 // background
 

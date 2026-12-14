@@ -386,6 +386,31 @@ body {
   to { opacity: 0; }
 }
 
+/* dvd screensaver */
+
+.dvd-saver {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(0, 0, 0, 0.86);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.dvd-logo {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: clamp(30px, 6vw, 58px);
+  font-weight: 700;
+  line-height: 1;
+  color: #6366f1;
+  text-shadow:
+    0 0 16px rgba(99, 102, 241, 0.55),
+    0 0 44px rgba(99, 102, 241, 0.28);
+  will-change: transform;
+}
+
 
 @keyframes shake {
   0% { transform: translate(0, 0); }
