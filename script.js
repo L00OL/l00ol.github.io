@@ -1832,7 +1832,6 @@
         '%c nothing to see here ',
         'background:#6366f1;color:#fff;padding:8px 16px;font-size:20px;font-weight:bold;border:2px solid #fff;'
       );
-      console.log('%c go away. ', 'color:#6366f1;font-size:14px;');
       showDevtoolsToast();
     } else {
       hideDevtoolsToast();
