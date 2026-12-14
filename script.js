@@ -509,6 +509,15 @@
 
   const COMMANDS = {
     help() {
+      const hint =
+        maxChars >= 60
+          ? ['<span class="dim">history: ↑ / ↓    autocomplete: tab    scroll: wheel / pgup / pgdn</span>']
+          : [
+              '<span class="dim">history: ↑ / ↓</span>',
+              '<span class="dim">autocomplete: tab</span>',
+              '<span class="dim">scroll: wheel / pgup / pgdn</span>'
+            ];
+
       return [
         '<span class="dim">filesystem</span>',
         helpLine('ls', '[-a]', 'list files'),
@@ -529,7 +538,7 @@
         helpLine('clear', '', 'clear the screen'),
         helpLine('date', '', 'current time'),
         '',
-        '<span class="dim">history: ↑ / ↓    autocomplete: tab    scroll: wheel / pgup / pgdn    hidden: sudo</span>'
+        ...hint
       ];
     },
 
