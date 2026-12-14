@@ -1808,7 +1808,6 @@
 
   let devtoolsOpen = false;
   let devtoolsBase = null;
-  let dimHadGrown = false;
   let devtoolsToast = null;
   const showDevtoolsToast = () => {
     if (!devtoolsToast) {
@@ -1839,7 +1838,7 @@
       hideDevtoolsToast();
     }
   };
-  const devtoolsDimCheck = () => {
+  const devtoolsCheck = () => {
     const w = window.outerWidth - window.innerWidth;
     const h = window.outerHeight - window.innerHeight;
     if (devtoolsBase === null) {
@@ -1849,24 +1848,10 @@
     const wGrew = w - devtoolsBase.w > 50;
     const hGrew = h - devtoolsBase.h > 50;
     // both axes = not devtools
-    const grown = (wGrew || hGrew) && !(wGrew && hGrew);
-    if (grown) {
-      dimHadGrown = true;
-      setDevtools(true);
-    } else if (devtoolsOpen && dimHadGrown) {
-      dimHadGrown = false;
-      setDevtools(false);
-    }
+    setDevtools((wGrew || hGrew) && !(wGrew && hGrew));
   };
-  const devtoolsDebuggerCheck = () => {
-    if (devtoolsOpen) return;
-    const start = performance.now();
-    debugger;
-    if (performance.now() - start > 100) setDevtools(true);
-  };
-  devtoolsDimCheck();
-  setInterval(devtoolsDimCheck, 500);
-  setInterval(devtoolsDebuggerCheck, 1000);
+  devtoolsCheck();
+  setInterval(devtoolsCheck, 500);
 
 // boot eggs
 
