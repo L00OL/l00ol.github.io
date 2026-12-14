@@ -72,7 +72,7 @@ body {
   padding: 0 16px;
   color: var(--dim);
   border-bottom: 1px solid var(--line);
-  user-select: none;
+  user-select: text;
 }
 
 .screen {
@@ -114,6 +114,7 @@ body {
   min-height: var(--row);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  user-select: text;
 }
 
 .keybar {
@@ -178,7 +179,7 @@ body {
 .prompt {
   flex: 0 0 auto;
   color: var(--accent);
-  user-select: none;
+  user-select: text;
   white-space: pre;
 }
 

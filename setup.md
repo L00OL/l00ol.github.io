@@ -21,11 +21,7 @@ audio: Intel HDA Intel PCH
 
 usb:  Razer Basilisk V3 (mouse)
       Keychron Q3 (keyboard)
-      Apple FaceTime HD Camera (built-in)
 
 net:  Broadcom BCM4364 802.11ac WiFi
       Broadcom NetXtreme BCM57766 Gigabit Ethernet
       Thunderbolt 3 (Titan Ridge)
-
-this box runs the outrun Minecraft servers, builds this terminal site,
-and occasionally boots Linux on old iMacs.
