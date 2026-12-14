@@ -60,6 +60,7 @@ body {
   border: 1px solid #262626;
   border-radius: 6px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  will-change: transform;
 }
 
 .titlebar {
@@ -73,6 +74,8 @@ body {
   color: var(--dim);
   border-bottom: 1px solid var(--line);
   user-select: text;
+  cursor: grab;
+  touch-action: none;
 }
 
 .screen {

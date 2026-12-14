@@ -1852,6 +1852,171 @@
   devtoolsCheck();
   setInterval(devtoolsCheck, 500);
 
+// throwable window
+
+  const throwTerminal = document.querySelector('.terminal');
+  const throwBar = document.querySelector('.titlebar');
+
+  if (throwTerminal && throwBar) {
+    const reduceThrow =
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const tPos = { x: 0, y: 0 };
+    const tVel = { x: 0, y: 0 };
+    let tRot = 0;
+    let tFrame = 0;
+    let tFlying = false;
+    let tLast = 0;
+    let tDrag = null;
+
+    const clampThrowRot = () => Math.max(-10, Math.min(10, tVel.x * 0.25));
+
+    const applyThrow = () => {
+      throwTerminal.style.transform =
+        `translate(${tPos.x}px, ${tPos.y}px) rotate(${tRot}deg)`;
+    };
+
+    const stopThrow = () => {
+      tFlying = false;
+      cancelAnimationFrame(tFrame);
+    };
+
+    const bounceThrow = () => {
+      const r = throwTerminal.getBoundingClientRect();
+      if (r.width < window.innerWidth) {
+        if (r.left < 0) {
+          tPos.x += -r.left;
+          tVel.x = Math.abs(tVel.x) * 0.9;
+        } else if (r.right > window.innerWidth) {
+          tPos.x -= r.right - window.innerWidth;
+          tVel.x = -Math.abs(tVel.x) * 0.9;
+        }
+      }
+      if (r.height < window.innerHeight) {
+        if (r.top < 0) {
+          tPos.y += -r.top;
+          tVel.y = Math.abs(tVel.y) * 0.9;
+        } else if (r.bottom > window.innerHeight) {
+          tPos.y -= r.bottom - window.innerHeight;
+          tVel.y = -Math.abs(tVel.y) * 0.9;
+        }
+      }
+    };
+
+    const flyThrow = (now) => {
+      if (!tFlying) return;
+      const dt = Math.min(3, Math.max(0.1, (now - tLast) / 16.7 || 1));
+      tLast = now;
+      tPos.x += tVel.x * dt;
+      tPos.y += tVel.y * dt;
+      const damp = Math.pow(0.985, dt);
+      tVel.x *= damp;
+      tVel.y *= damp;
+      tRot = clampThrowRot();
+      bounceThrow();
+      applyThrow();
+      if (Math.hypot(tVel.x, tVel.y) < 0.35) {
+        tFlying = false;
+        tRot = 0;
+        applyThrow();
+        return;
+      }
+      tFrame = requestAnimationFrame(flyThrow);
+    };
+
+    const launchThrow = () => {
+      const speed = Math.hypot(tVel.x, tVel.y);
+      if (speed > 45) {
+        tVel.x = (tVel.x / speed) * 45;
+        tVel.y = (tVel.y / speed) * 45;
+      }
+      if (reduceThrow) {
+        tVel.x = 0;
+        tVel.y = 0;
+        tRot = 0;
+        applyThrow();
+        return;
+      }
+      tFlying = true;
+      tLast = performance.now();
+      cancelAnimationFrame(tFrame);
+      tFrame = requestAnimationFrame(flyThrow);
+    };
+
+    const recenterThrow = () => {
+      stopThrow();
+      const fromX = tPos.x;
+      const fromY = tPos.y;
+      const fromR = tRot;
+      const t0 = performance.now();
+      const dur = reduceThrow ? 0 : 450;
+      const step = (now) => {
+        const t = dur ? Math.min(1, (now - t0) / dur) : 1;
+        const e = 1 - Math.pow(1 - t, 3);
+        tPos.x = fromX * (1 - e);
+        tPos.y = fromY * (1 - e);
+        tRot = fromR * (1 - e);
+        applyThrow();
+        if (t < 1) tFrame = requestAnimationFrame(step);
+      };
+      tFrame = requestAnimationFrame(step);
+    };
+
+    throwBar.addEventListener('pointerdown', (event) => {
+      stopThrow();
+      event.preventDefault();
+      try {
+        throwBar.setPointerCapture(event.pointerId);
+      } catch (e) {}
+      tDrag = {
+        id: event.pointerId,
+        startX: event.clientX - tPos.x,
+        startY: event.clientY - tPos.y,
+        samples: [{ x: event.clientX, y: event.clientY, t: performance.now() }]
+      };
+      tVel.x = 0;
+      tVel.y = 0;
+      document.body.style.cursor = 'grabbing';
+    });
+
+    throwBar.addEventListener('pointermove', (event) => {
+      if (!tDrag || event.pointerId !== tDrag.id) return;
+      tPos.x = event.clientX - tDrag.startX;
+      tPos.y = event.clientY - tDrag.startY;
+      tDrag.samples.push({ x: event.clientX, y: event.clientY, t: performance.now() });
+      if (tDrag.samples.length > 5) tDrag.samples.shift();
+      const a = tDrag.samples[0];
+      const b = tDrag.samples[tDrag.samples.length - 1];
+      const dt = Math.max(1, b.t - a.t);
+      tVel.x = ((b.x - a.x) / dt) * 16.7;
+      tVel.y = ((b.y - a.y) / dt) * 16.7;
+      tRot += (clampThrowRot() - tRot) * 0.25;
+      applyThrow();
+    });
+
+    const endThrowDrag = (event) => {
+      if (!tDrag || event.pointerId !== tDrag.id) return;
+      tDrag = null;
+      document.body.style.cursor = '';
+      bounceThrow();
+      applyThrow();
+      launchThrow();
+      if (event.pointerType !== 'touch') setTimeout(() => input.focus(), 0);
+    };
+    throwBar.addEventListener('pointerup', endThrowDrag);
+    throwBar.addEventListener('pointercancel', endThrowDrag);
+
+    throwBar.addEventListener('dblclick', (event) => {
+      event.preventDefault();
+      recenterThrow();
+    });
+
+    window.addEventListener('resize', () => {
+      stopThrow();
+      bounceThrow();
+      applyThrow();
+    });
+  }
+
 // boot eggs
 
   function bootEggs() {
