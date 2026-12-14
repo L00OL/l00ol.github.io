@@ -81,18 +81,32 @@ body {
 .titlebar::before {
   content: '';
   position: absolute;
-  left: 10px;
+  left: 24px;
+  right: 24px;
   top: 50%;
+  height: 14px;
   transform: translateY(-50%);
-  width: 26px;
-  height: 12px;
-  background: repeating-linear-gradient(
-    45deg,
-    rgba(255, 255, 255, 0.12) 0 1px,
-    rgba(0, 0, 0, 0.4) 1px 2px,
-    transparent 2px 5px
-  );
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.1) 0 1px,
+      rgba(0, 0, 0, 0.35) 1px 2px,
+      transparent 2px 4px
+    )
+      left center / max(0px, calc(50% - var(--grip-half, 64px))) 100% no-repeat,
+    repeating-linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.1) 0 1px,
+      rgba(0, 0, 0, 0.35) 1px 2px,
+      transparent 2px 4px
+    )
+      right center / max(0px, calc(50% - var(--grip-half, 64px))) 100% no-repeat;
   pointer-events: none;
+}
+
+.titlebar .title {
+  position: relative;
+  z-index: 1;
 }
 
 @media (pointer: coarse) {

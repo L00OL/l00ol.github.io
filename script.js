@@ -1771,6 +1771,8 @@
 
   document.querySelector('.terminal').addEventListener('click', (event) => {
     if (event.target.closest('a')) return;
+    const sel = window.getSelection();
+    if (sel && sel.toString()) return;
     input.focus();
   });
 
@@ -2126,6 +2128,21 @@
         applyThrow();
       }
     });
+
+    const gripTitle = throwBar.querySelector('.title');
+    const syncGrip = () => {
+      if (!gripTitle) return;
+      throwBar.style.setProperty('--grip-half', `${gripTitle.offsetWidth / 2 + 14}px`);
+    };
+    syncGrip();
+    window.addEventListener('resize', syncGrip);
+    if (gripTitle && typeof MutationObserver !== 'undefined') {
+      new MutationObserver(syncGrip).observe(gripTitle, {
+        childList: true,
+        characterData: true,
+        subtree: true
+      });
+    }
   }
 
 // boot eggs
