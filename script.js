@@ -1147,65 +1147,194 @@
     input.disabled = true;
     input.blur();
 
+    // jittered grid, so the pieces are irregular shards not rectangles
     const rect = terminal.getBoundingClientRect();
-    const cols = 8;
+    const cols = 9;
     const rowsN = 6;
-    const shards = [];
+    const cw = rect.width / cols;
+    const ch = rect.height / rowsN;
 
-    for (let gy = 0; gy < rowsN; gy++) {
-      for (let gx = 0; gx < cols; gx++) {
-        const shard = document.createElement('div');
-        shard.style.cssText =
-          `position:fixed;left:${rect.left}px;top:${rect.top}px;` +
-          `width:${rect.width}px;height:${rect.height}px;overflow:hidden;` +
-          'pointer-events:none;z-index:60;' +
-          `transform-origin:${((gx + 0.5) / cols) * 100}% ${((gy + 0.5) / rowsN) * 100}%;` +
-          `clip-path:inset(${(gy / rowsN) * 100}% ${((cols - 1 - gx) / cols) * 100}% ` +
-          `${((rowsN - 1 - gy) / rowsN) * 100}% ${(gx / cols) * 100}%);`;
-        const clone = terminal.cloneNode(true);
-        clone.removeAttribute('id');
-        clone.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
-        clone.querySelectorAll('canvas, .crt').forEach((node) => node.remove());
-        clone.style.transform = 'none';
-        clone.style.width = `${rect.width}px`;
-        clone.style.height = `${rect.height}px`;
-        clone.style.margin = '0';
-        shard.appendChild(clone);
-        document.body.appendChild(shard);
-        shards.push({
-          el: shard,
-          x: 0,
-          y: 0,
-          vx: ((gx + 0.5) / cols - 0.5) * 7 + (Math.random() - 0.5) * 3,
-          vy: -1.5 - Math.random() * 2,
-          rot: 0,
-          vr: (Math.random() - 0.5) * 1.4
-        });
+    const verts = [];
+    for (let gy = 0; gy <= rowsN; gy++) {
+      verts.push([]);
+      for (let gx = 0; gx <= cols; gx++) {
+        let x = gx * cw;
+        let y = gy * ch;
+        if (gx > 0 && gx < cols) x += (Math.random() - 0.5) * cw * 0.7;
+        if (gy > 0 && gy < rowsN) y += (Math.random() - 0.5) * ch * 0.7;
+        verts[gy].push({ x, y });
       }
     }
+
+    const polys = [];
+    for (let gy = 0; gy < rowsN; gy++) {
+      for (let gx = 0; gx < cols; gx++) {
+        const tl = verts[gy][gx];
+        const tr = verts[gy][gx + 1];
+        const br = verts[gy + 1][gx + 1];
+        const bl = verts[gy + 1][gx];
+        if (Math.random() < 0.4) {
+          if (Math.random() < 0.5) polys.push([tl, tr, br], [tl, br, bl]);
+          else polys.push([tl, tr, bl], [tr, br, bl]);
+        } else {
+          polys.push([tl, tr, br, bl]);
+        }
+      }
+    }
+
+    const floorY = window.innerHeight;
+    // pile height per screen column, grows as pieces land
+    const colW = 20;
+    const pile = new Array(Math.ceil(window.innerWidth / colW)).fill(0);
+    const shards = polys.map((pts) => {
+      const cx = pts.reduce((sum, p) => sum + p.x, 0) / pts.length;
+      const cy = pts.reduce((sum, p) => sum + p.y, 0) / pts.length;
+      const radius = Math.max(...pts.map((p) => Math.hypot(p.x - cx, p.y - cy)));
+
+      const shard = document.createElement('div');
+      shard.style.cssText =
+        `position:fixed;left:${rect.left}px;top:${rect.top}px;` +
+        `width:${rect.width}px;height:${rect.height}px;overflow:hidden;` +
+        'pointer-events:none;z-index:60;' +
+        `transform-origin:${cx}px ${cy}px;` +
+        `clip-path:polygon(${pts.map((p) => `${p.x}px ${p.y}px`).join(', ')});`;
+      const clone = terminal.cloneNode(true);
+      clone.removeAttribute('id');
+      clone.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+      clone.querySelectorAll('canvas, .crt').forEach((node) => node.remove());
+      clone.style.transform = 'none';
+      clone.style.width = `${rect.width}px`;
+      clone.style.height = `${rect.height}px`;
+      clone.style.margin = '0';
+      shard.appendChild(clone);
+      document.body.appendChild(shard);
+
+      return {
+        el: shard,
+        x: 0,
+        y: 0,
+        bx: rect.left + cx,
+        by: rect.top + cy,
+        rel: pts.map((p) => ({ x: p.x - cx, y: p.y - cy })),
+        cr: radius * 0.62,
+        // explode outward from the centre
+        vx: (cx / rect.width - 0.5) * 20 + (Math.random() - 0.5) * 5,
+        vy: (cy / rect.height - 0.5) * 14 - 6 - Math.random() * 6,
+        rot: 0,
+        vr: (Math.random() - 0.5) * 6,
+        settle: 0,
+        landed: false,
+        fallingOff: false,
+        releaseAt: Infinity
+      };
+    });
 
     terminal.style.visibility = 'hidden';
 
     try {
       await new Promise((resolve) => {
         const t0 = performance.now();
-        const dur = 1150;
         let last = t0;
+        let restStart = 0;
+
+        // lowest point of a shard, for the floor
+        const bottomOf = (s) => {
+          const a = (s.rot * Math.PI) / 180;
+          const c = Math.cos(a);
+          const n = Math.sin(a);
+          let m = -Infinity;
+          for (const p of s.rel) {
+            const y = s.by + s.y + p.x * n + p.y * c;
+            if (y > m) m = y;
+          }
+          return m;
+        };
+
         const step = (now) => {
           const dt = Math.min(3, Math.max(0.1, (now - last) / 16.7 || 1));
           last = now;
-          const t = Math.min(1, (now - t0) / dur);
-          const fade = t > 0.65 ? 1 - (t - 0.65) / 0.35 : 1;
-          for (const s of shards) {
-            s.vy += 0.55 * dt;
-            s.x += s.vx * dt;
-            s.y += s.vy * dt;
-            s.rot += s.vr * dt;
-            s.el.style.transform = `translate(${s.x}px, ${s.y}px) rotate(${s.rot}deg)`;
-            s.el.style.opacity = `${fade}`;
+
+          if (!restStart && shards.every((s) => s.landed)) {
+            restStart = now;
+            for (const s of shards) s.releaseAt = restStart + 800 + Math.random() * 500;
           }
-          if (t < 1) requestAnimationFrame(step);
-          else resolve();
+
+          let done = restStart > 0;
+          for (const s of shards) {
+            if (!s.landed) {
+              s.vy = Math.min(34, s.vy + 0.65 * dt);
+              s.x += s.vx * dt;
+              s.y += s.vy * dt;
+              s.rot += s.vr * dt;
+
+              // keep the explosion on screen
+              if (s.bx + s.x < 24) {
+                s.x = 24 - s.bx;
+                s.vx = Math.abs(s.vx) * 0.4;
+              } else if (s.bx + s.x > window.innerWidth - 24) {
+                s.x = window.innerWidth - 24 - s.bx;
+                s.vx = -Math.abs(s.vx) * 0.4;
+              }
+
+              let contact = false;
+
+              // land on the floor, or on the pile below this piece
+              const col = Math.max(
+                0,
+                Math.min(pile.length - 1, Math.floor((s.bx + s.x) / colW))
+              );
+              const surface = floorY - pile[col];
+              const bottom = bottomOf(s);
+              if (bottom > surface) {
+                s.y -= bottom - surface;
+                contact = true;
+              }
+
+              if (contact) {
+                s.vy = s.vy > 2 ? -s.vy * 0.15 : 0;
+                s.vx *= Math.pow(0.6, dt);
+                s.vr *= Math.pow(0.55, dt);
+                if (!s.vy && Math.abs(s.vr) < 0.3) s.settle++;
+                else s.settle = 0;
+                if (s.settle >= 6) {
+                  s.landed = true;
+                  s.vx = 0;
+                  s.vy = 0;
+                  s.vr = 0;
+                  // raise the pile where this piece landed
+                  const a = (s.rot * Math.PI) / 180;
+                  const c = Math.cos(a);
+                  const n = Math.sin(a);
+                  let minX = Infinity;
+                  let maxX = -Infinity;
+                  for (const p of s.rel) {
+                    const wx = s.bx + s.x + p.x * c - p.y * n;
+                    if (wx < minX) minX = wx;
+                    if (wx > maxX) maxX = wx;
+                  }
+                  const c0 = Math.max(0, Math.floor(minX / colW));
+                  const c1 = Math.min(pile.length - 1, Math.floor(maxX / colW));
+                  for (let ci = c0; ci <= c1; ci++) pile[ci] += 13;
+                  // later pieces paint over earlier ones, like a real pile
+                  document.body.appendChild(s.el);
+                }
+              } else {
+                s.settle = 0;
+              }
+            } else if (s.fallingOff) {
+              s.vy += 0.65 * dt;
+              s.x += s.vx * dt;
+              s.y += s.vy * dt;
+              s.rot += s.vr * dt;
+            } else if (now >= s.releaseAt) {
+              s.fallingOff = true;
+            }
+            s.el.style.transform = `translate(${s.x}px, ${s.y}px) rotate(${s.rot}deg)`;
+            if (!s.fallingOff || s.by + s.y - s.cr <= floorY + 80) done = false;
+          }
+
+          if (done || now - t0 > 6000) resolve();
+          else requestAnimationFrame(step);
         };
         requestAnimationFrame(step);
       });
@@ -1214,12 +1343,13 @@
       terminal.style.visibility = '';
     }
 
-    write(msg('smash: repaired. try not to do that again.'));
+    screenOn();
+    await sleep(1150);
 
     smashing = false;
     busy = false;
     input.disabled = false;
-    setTimeout(() => input.focus(), 0);
+    input.focus();
   }
 
 // cmatrix
