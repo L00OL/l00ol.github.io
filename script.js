@@ -390,6 +390,26 @@
     });
   }
 
+  function helpLine(name, args, desc) {
+    const plain = `  ${name}${args ? ' ' + args : ''}`;
+    const column = maxChars >= 60 ? 21 : 13;
+    const pad = ' '.repeat(Math.max(1, column - plain.length));
+
+    return (
+      `  <span class="a">${name}</span>` +
+      (args ? ` <span class="dim">${esc(args)}</span>` : '') +
+      pad +
+      `<span class="dim">${esc(desc)}</span>`
+    );
+  }
+
+  const isPathLike = (token) =>
+    token.startsWith('/') ||
+    token.startsWith('~') ||
+    token === '.' ||
+    token === '..' ||
+    token.includes('/');
+
   function globToRegExp(glob) {
     const escaped = glob
       .replace(/[.+^${}()|[\]\\]/g, '\\$&')
@@ -407,25 +427,23 @@
     help() {
       return [
         '<span class="dim">filesystem</span>',
-        '  <span class="a">ls</span> <span class="dim">[-a]</span>    <span class="dim">list files</span>',
-        '  <span class="a">cd</span> <span class="dim">&lt;dir&gt;</span>   <span class="dim">change directory</span>',
-        '  <span class="a">pwd</span>        <span class="dim">print working directory</span>',
-        '  <span class="a">cat</span> <span class="dim">&lt;file&gt;</span> <span class="dim">print a file</span>',
-        '  <span class="a">grep</span> <span class="dim">&lt;pattern&gt; &lt;file&gt;</span>',
-        '             <span class="dim">search in file</span>',
-        '  <span class="a">find</span> <span class="dim">[dir] [-a] [-name &lt;pat&gt;]</span>',
-        '             <span class="dim">find files by name</span>',
-        '  <span class="a">tree</span> <span class="dim">[dir]</span> <span class="dim">show the file tree</span>',
+        helpLine('ls', '[-a]', 'list files'),
+        helpLine('cd', '<dir>', 'change directory'),
+        helpLine('pwd', '', 'print working directory'),
+        helpLine('cat', '<file>', 'print a file'),
+        helpLine('grep', '<pat> <file>', 'search text'),
+        helpLine('find', '<pat>', 'find files by name'),
+        helpLine('tree', '[dir]', 'show the file tree'),
         '',
         '<span class="dim">general</span>',
-        '  <span class="a">fastfetch</span>  <span class="dim">system information</span>',
-        '  <span class="a">whoami</span>     <span class="dim">current user</span>',
-        '  <span class="a">about</span>      <span class="dim">a few words</span>',
-        '  <span class="a">links</span>      <span class="dim">where to find me</span>',
-        '  <span class="a">cmatrix</span>    <span class="dim">indigo rain</span>',
-        '  <span class="a">snake</span>      <span class="dim">eat the dots</span>',
-        '  <span class="a">clear</span>      <span class="dim">clear the screen</span>',
-        '  <span class="a">date</span>       <span class="dim">current time</span>',
+        helpLine('fastfetch', '', 'system information'),
+        helpLine('whoami', '', 'current user'),
+        helpLine('about', '', 'a few words'),
+        helpLine('links', '', 'where to find me'),
+        helpLine('cmatrix', '', 'indigo rain'),
+        helpLine('snake', '', 'eat the dots'),
+        helpLine('clear', '', 'clear the screen'),
+        helpLine('date', '', 'current time'),
         '',
         '<span class="dim">history: ↑ / ↓    autocomplete: tab    scroll: wheel / pgup / pgdn</span>'
       ];
@@ -547,9 +565,9 @@
     },
 
     find(args) {
-      let arg = null;
       let pattern = null;
       let showHidden = false;
+      const positional = [];
 
       for (let i = 0; i < args.length; i++) {
         const token = args[i];
@@ -561,14 +579,37 @@
           if (pattern === undefined) return [msg("find: missing argument to '-name'")];
         } else if (token.startsWith('-')) {
           return [msg(`find: unknown predicate '${token}'`)];
-        } else if (arg === null) {
-          arg = token;
         } else {
-          return [msg(`find: paths must precede expression: '${token}'`)];
+          positional.push(token);
         }
       }
 
-      const start = resolvePath(arg ?? '.');
+      if (positional.length > 2) {
+        return [msg(`find: too many arguments: '${positional[2]}'`)];
+      }
+
+      const [first, second] = positional;
+      let arg = null;
+      let start;
+
+      if (first === undefined) {
+        start = resolvePath('.');
+      } else if (isPathLike(first)) {
+        arg = first;
+        start = resolvePath(first);
+
+        if (!lookup(start)) return [msg(`find: ${first}: No such file or directory`)];
+
+        if (second !== undefined) {
+          if (pattern !== null) return [msg(`find: paths must precede expression: '${second}'`)];
+          pattern = second;
+        }
+      } else {
+        if (second !== undefined) return [msg(`find: paths must precede expression: '${second}'`)];
+        pattern = first;
+        start = resolvePath('.');
+      }
+
       const node = lookup(start);
       if (!node) return [msg(`find: ${arg ?? '.'}: No such file or directory`)];
 
