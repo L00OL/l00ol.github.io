@@ -149,6 +149,11 @@
   const link = (href, label) =>
     `<a href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`;
 
+  const linkRow = (label, content) => {
+    const pad = ' '.repeat(Math.max(2, 12 - label.length));
+    return `<span class="dim">${label}</span>${pad}${content}`;
+  };
+
   function source(path) {
     return async () => {
       try {
@@ -692,17 +697,17 @@
 
     links() {
       return [
-        '<span class="dim">OUTRUN </span>  ' + link('https://outrunmc.com/', 'outrunmc.com'),
-        '<span class="dim">server </span>  play.outrunmc.com',
-        '<span class="dim">imac-linux </span> ' + link('https://github.com/zL00OL/imac-linux', 'github.com/zL00OL/imac-linux'),
-        '<span class="dim">github </span>  ' + link('https://github.com/zL00OL', 'github.com/zL00OL'),
-        '<span class="dim">spotify</span>  ' + link('https://open.spotify.com/user/31oyorup3xvodopb4nw5evoa6qme', 'open.spotify.com/user/31oyorup3xvodopb4nw5evoa6qme'),
-        '<span class="dim">twitch </span>  ' + link('https://www.twitch.tv/outrunmc', 'twitch.tv/outrunmc'),
-        '<span class="dim">twitch </span>  ' + link('https://www.twitch.tv/l00olive', 'twitch.tv/l00olive'),
-        '<span class="dim">youtube</span>  ' + link('https://www.youtube.com/@OUTRUNmc', 'youtube.com/@OUTRUNmc'),
-        '<span class="dim">youtube</span>  ' + link('https://www.youtube.com/@L00OLcrafts', 'youtube.com/@L00OLcrafts'),
-        '<span class="dim">discord </span>  ' + link('https://discord.gg/Dz5XNrkBWA', 'discord.gg/Dz5XNrkBWA'),
-        '<span class="dim">email </span>  ' + link('mailto:L00OL@icloud.com', 'L00OL@icloud.com')
+        linkRow('OUTRUN', link('https://outrunmc.com/', 'outrunmc.com')),
+        linkRow('server', 'play.outrunmc.com'),
+        linkRow('imac-linux', link('https://github.com/zL00OL/imac-linux', 'github.com/zL00OL/imac-linux')),
+        linkRow('github', link('https://github.com/zL00OL', 'github.com/zL00OL')),
+        linkRow('spotify', link('https://open.spotify.com/user/31oyorup3xvodopb4nw5evoa6qme', 'open.spotify.com/user/31oyorup3xvodopb4nw5evoa6qme')),
+        linkRow('twitch', link('https://www.twitch.tv/outrunmc', 'twitch.tv/outrunmc')),
+        linkRow('twitch', link('https://www.twitch.tv/l00olive', 'twitch.tv/l00olive')),
+        linkRow('youtube', link('https://www.youtube.com/@OUTRUNmc', 'youtube.com/@OUTRUNmc')),
+        linkRow('youtube', link('https://www.youtube.com/@L00OLcrafts', 'youtube.com/@L00OLcrafts')),
+        linkRow('discord', link('https://discord.gg/Dz5XNrkBWA', 'discord.gg/Dz5XNrkBWA')),
+        linkRow('email', link('mailto:L00OL@icloud.com', 'L00OL@icloud.com'))
       ];
     },
 
