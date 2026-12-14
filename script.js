@@ -1786,7 +1786,8 @@
   let saverEl = null;
   let saverLogos = [];
   let saverMax = 12;
-  let saverSpawnId = 0;
+  let saverOriginal = null;
+  let saverCollisions = 0;
   let saverRaf = 0;
   let saverLast = 0;
   let idleSince = performance.now();
@@ -1803,6 +1804,15 @@
   function cycleSaverColor(logo) {
     logo.colorIdx = (logo.colorIdx + 1) % saverColors.length;
     logo.el.style.color = saverColors[logo.colorIdx];
+  }
+
+  // every 5 collisions of the original logo, a new one joins
+  function noteSaverCollision() {
+    saverCollisions++;
+    if (saverCollisions >= 5) {
+      saverCollisions = 0;
+      if (saverLogos.length < saverMax) spawnSaverLogo(false);
+    }
   }
 
   function spawnSaverLogo(atCenter) {
@@ -1882,10 +1892,8 @@
       6,
       Math.min(30, Math.floor((window.innerWidth * window.innerHeight) / 70000))
     );
-    spawnSaverLogo(true);
-    saverSpawnId = setInterval(() => {
-      if (saverOn && saverLogos.length < saverMax) spawnSaverLogo(false);
-    }, 8000);
+    saverOriginal = spawnSaverLogo(true);
+    saverCollisions = 0;
 
     wakeX = mouseX;
     wakeY = mouseY;
@@ -1908,19 +1916,23 @@
           l.x = 0;
           l.vx = Math.abs(l.vx);
           cycleSaverColor(l);
+          if (l === saverOriginal) noteSaverCollision();
         } else if (l.x > maxXOf(l)) {
           l.x = maxXOf(l);
           l.vx = -Math.abs(l.vx);
           cycleSaverColor(l);
+          if (l === saverOriginal) noteSaverCollision();
         }
         if (l.y < 0) {
           l.y = 0;
           l.vy = Math.abs(l.vy);
           cycleSaverColor(l);
+          if (l === saverOriginal) noteSaverCollision();
         } else if (l.y > maxYOf(l)) {
           l.y = maxYOf(l);
           l.vy = -Math.abs(l.vy);
           cycleSaverColor(l);
+          if (l === saverOriginal) noteSaverCollision();
         }
       }
 
@@ -1945,6 +1957,7 @@
               b.vx = t;
               cycleSaverColor(a);
               cycleSaverColor(b);
+              if (a === saverOriginal || b === saverOriginal) noteSaverCollision();
             }
           } else {
             const dir = b.y + b.h / 2 >= a.y + a.h / 2 ? 1 : -1;
@@ -1957,6 +1970,7 @@
               b.vy = t;
               cycleSaverColor(a);
               cycleSaverColor(b);
+              if (a === saverOriginal || b === saverOriginal) noteSaverCollision();
             }
           }
         }
@@ -1978,10 +1992,11 @@
     if (!saverOn) return;
     saverOn = false;
     cancelAnimationFrame(saverRaf);
-    clearInterval(saverSpawnId);
     const el = saverEl;
     saverEl = null;
     saverLogos = [];
+    saverOriginal = null;
+    saverCollisions = 0;
     if (el) {
       // fade out, then remove once the transition has finished
       el.classList.remove('on');
