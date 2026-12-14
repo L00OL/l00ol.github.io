@@ -120,7 +120,7 @@ body {
   display: none;
   flex: 0 0 auto;
   gap: 6px;
-  padding: 8px 18px 0;
+  padding: 8px 18px 8px;
   overflow-x: auto;
   scrollbar-width: none;
 }
