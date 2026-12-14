@@ -1867,8 +1867,25 @@
     let tFlying = false;
     let tLast = 0;
     let tDrag = null;
+    let tPrevX = 0;
+    let tPrevY = 0;
+    let tRotVel = 0;
+    let tPrevVelX = 0;
 
-    const clampThrowRot = () => Math.max(-10, Math.min(10, tVel.x * 0.25));
+    // straight is home: spring rot back to 0, kicks from sideways accel
+    const stepThrowRot = (dt) => {
+      tRotVel += -tRot * 0.014 * dt + (tVel.x - tPrevVelX) * 0.05;
+      tPrevVelX = tVel.x;
+      tRotVel *= Math.pow(0.9, dt);
+      tRot += tRotVel * dt;
+      if (tRot > 12) {
+        tRot = 12;
+        tRotVel = Math.min(0, tRotVel);
+      } else if (tRot < -12) {
+        tRot = -12;
+        tRotVel = Math.max(0, tRotVel);
+      }
+    };
 
     const applyThrow = () => {
       throwTerminal.style.transform =
@@ -1878,6 +1895,20 @@
     const stopThrow = () => {
       tFlying = false;
       cancelAnimationFrame(tFrame);
+    };
+
+    const dragThrowTick = (now) => {
+      if (!tDrag) return;
+      const dt = Math.min(3, Math.max(0.1, (now - tLast) / 16.7 || 1));
+      tLast = now;
+      const kv = 1 - Math.exp(-0.35 * dt);
+      tVel.x += ((tPos.x - tPrevX) / dt - tVel.x) * kv;
+      tVel.y += ((tPos.y - tPrevY) / dt - tVel.y) * kv;
+      tPrevX = tPos.x;
+      tPrevY = tPos.y;
+      stepThrowRot(dt);
+      applyThrow();
+      tFrame = requestAnimationFrame(dragThrowTick);
     };
 
     const bounceThrow = () => {
@@ -1911,12 +1942,17 @@
       const damp = Math.pow(0.985, dt);
       tVel.x *= damp;
       tVel.y *= damp;
-      tRot = clampThrowRot();
+      stepThrowRot(dt);
       bounceThrow();
       applyThrow();
-      if (Math.hypot(tVel.x, tVel.y) < 0.35) {
+      if (
+        Math.hypot(tVel.x, tVel.y) < 0.35 &&
+        Math.abs(tRot) < 0.08 &&
+        Math.abs(tRotVel) < 0.02
+      ) {
         tFlying = false;
         tRot = 0;
+        tRotVel = 0;
         applyThrow();
         return;
       }
@@ -1933,9 +1969,11 @@
         tVel.x = 0;
         tVel.y = 0;
         tRot = 0;
+        tRotVel = 0;
         applyThrow();
         return;
       }
+      tPrevVelX = tVel.x;
       tFlying = true;
       tLast = performance.now();
       cancelAnimationFrame(tFrame);
@@ -1956,7 +1994,12 @@
         tPos.y = fromY * (1 - e);
         tRot = fromR * (1 - e);
         applyThrow();
-        if (t < 1) tFrame = requestAnimationFrame(step);
+        if (t < 1) {
+          tFrame = requestAnimationFrame(step);
+        } else {
+          tRotVel = 0;
+          tPrevVelX = tVel.x;
+        }
       };
       tFrame = requestAnimationFrame(step);
     };
@@ -1970,11 +2013,18 @@
       tDrag = {
         id: event.pointerId,
         startX: event.clientX - tPos.x,
-        startY: event.clientY - tPos.y,
-        samples: [{ x: event.clientX, y: event.clientY, t: performance.now() }]
+        startY: event.clientY - tPos.y
       };
       tVel.x = 0;
       tVel.y = 0;
+      tRotVel = 0;
+      tPrevVelX = 0;
+      tPrevX = tPos.x;
+      tPrevY = tPos.y;
+      if (!reduceThrow) {
+        tLast = performance.now();
+        tFrame = requestAnimationFrame(dragThrowTick);
+      }
       document.body.style.cursor = 'grabbing';
     });
 
@@ -1982,14 +2032,6 @@
       if (!tDrag || event.pointerId !== tDrag.id) return;
       tPos.x = event.clientX - tDrag.startX;
       tPos.y = event.clientY - tDrag.startY;
-      tDrag.samples.push({ x: event.clientX, y: event.clientY, t: performance.now() });
-      if (tDrag.samples.length > 5) tDrag.samples.shift();
-      const a = tDrag.samples[0];
-      const b = tDrag.samples[tDrag.samples.length - 1];
-      const dt = Math.max(1, b.t - a.t);
-      tVel.x = ((b.x - a.x) / dt) * 16.7;
-      tVel.y = ((b.y - a.y) / dt) * 16.7;
-      tRot += (clampThrowRot() - tRot) * 0.25;
       applyThrow();
     });
 
