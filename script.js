@@ -913,6 +913,11 @@
       return [];
     },
 
+    break() {
+      smashWindow();
+      return [];
+    },
+
     matrix() {
       matrixRain();
       return [];
@@ -1142,23 +1147,73 @@
     input.disabled = true;
     input.blur();
 
-    terminal.classList.add('breaking');
-    write(msg('smash: structural integrity at 0%'));
-    await sleep(850);
+    const rect = terminal.getBoundingClientRect();
+    const cols = 8;
+    const rowsN = 6;
+    const shards = [];
 
-    terminal.classList.add('melt');
-    corruptRows(0.3);
-    await sleep(650);
+    for (let gy = 0; gy < rowsN; gy++) {
+      for (let gx = 0; gx < cols; gx++) {
+        const shard = document.createElement('div');
+        shard.style.cssText =
+          `position:fixed;left:${rect.left}px;top:${rect.top}px;` +
+          `width:${rect.width}px;height:${rect.height}px;overflow:hidden;` +
+          'pointer-events:none;z-index:60;' +
+          `transform-origin:${((gx + 0.5) / cols) * 100}% ${((gy + 0.5) / rowsN) * 100}%;` +
+          `clip-path:inset(${(gy / rowsN) * 100}% ${((cols - 1 - gx) / cols) * 100}% ` +
+          `${((rowsN - 1 - gy) / rowsN) * 100}% ${(gx / cols) * 100}%);`;
+        const clone = terminal.cloneNode(true);
+        clone.removeAttribute('id');
+        clone.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+        clone.querySelectorAll('canvas, .crt').forEach((node) => node.remove());
+        clone.style.transform = 'none';
+        clone.style.width = `${rect.width}px`;
+        clone.style.height = `${rect.height}px`;
+        clone.style.margin = '0';
+        shard.appendChild(clone);
+        document.body.appendChild(shard);
+        shards.push({
+          el: shard,
+          x: 0,
+          y: 0,
+          vx: ((gx + 0.5) / cols - 0.5) * 7 + (Math.random() - 0.5) * 3,
+          vy: -1.5 - Math.random() * 2,
+          rot: 0,
+          vr: (Math.random() - 0.5) * 1.4
+        });
+      }
+    }
 
-    terminal.classList.add('melt-2');
-    corruptRows(0.45);
-    await sleep(600);
+    terminal.style.visibility = 'hidden';
 
-    corruptRows(0.3);
-    await sleep(250);
+    try {
+      await new Promise((resolve) => {
+        const t0 = performance.now();
+        const dur = 1150;
+        let last = t0;
+        const step = (now) => {
+          const dt = Math.min(3, Math.max(0.1, (now - last) / 16.7 || 1));
+          last = now;
+          const t = Math.min(1, (now - t0) / dur);
+          const fade = t > 0.65 ? 1 - (t - 0.65) / 0.35 : 1;
+          for (const s of shards) {
+            s.vy += 0.55 * dt;
+            s.x += s.vx * dt;
+            s.y += s.vy * dt;
+            s.rot += s.vr * dt;
+            s.el.style.transform = `translate(${s.x}px, ${s.y}px) rotate(${s.rot}deg)`;
+            s.el.style.opacity = `${fade}`;
+          }
+          if (t < 1) requestAnimationFrame(step);
+          else resolve();
+        };
+        requestAnimationFrame(step);
+      });
+    } finally {
+      for (const s of shards) s.el.remove();
+      terminal.style.visibility = '';
+    }
 
-    terminal.classList.remove('breaking', 'melt', 'melt-2');
-    render();
     write(msg('smash: repaired. try not to do that again.'));
 
     smashing = false;
@@ -1166,12 +1221,6 @@
     input.disabled = false;
     setTimeout(() => input.focus(), 0);
   }
-
-  window.addEventListener('keydown', (event) => {
-    if (event.key !== 'F9' || event.repeat) return;
-    if (matrixRunning || snakeRunning) return;
-    smashWindow();
-  });
 
 // cmatrix
 
