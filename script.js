@@ -59,10 +59,17 @@
             'try:\n' +
             '  cat index.html\n' +
             '  cat style.css\n' +
-            '  cat script.js\n',
+            '  cat script.js\n' +
+            '  cat site.webmanifest\n',
           'index.html': source('index.html'),
           'style.css': source('style.css'),
-          'script.js': source('script.js')
+          'script.js': source('script.js'),
+          'site.webmanifest': source('site.webmanifest'),
+          'favicon.ico': binaryFile('16/32/48 ico'),
+          'icon.png': binaryFile('512x512 png'),
+          'icon-32.png': binaryFile('32x32 png'),
+          'icon-192.png': binaryFile('192x192 png'),
+          'apple-touch-icon.png': binaryFile('180x180 png')
         },
 
         '.vault': {
@@ -152,6 +159,10 @@
         return null;
       }
     };
+  }
+
+  function binaryFile(note) {
+    return async () => `binary file — ${note}`;
   }
 
   function browserName() {
