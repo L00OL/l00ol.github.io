@@ -883,6 +883,22 @@
       return [now.toString() + snark];
     },
 
+    '42'() {
+      return ['the answer to life, the universe, and everything'];
+    },
+
+    lol() {
+      return ['lol'];
+    },
+
+    bruh() {
+      return ['bruh moment'];
+    },
+
+    owo() {
+      return ['owO whats this?'];
+    },
+
     clear() {
       return null;
     },
@@ -1789,6 +1805,26 @@
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(() => measure()).observe(screen);
   }
+
+  let devtoolsOpen = false;
+  const devtoolsCheck = () => {
+    const open =
+      window.outerWidth - window.innerWidth > 160 ||
+      window.outerHeight - window.innerHeight > 160;
+    if (open && !devtoolsOpen && typeof viewport !== 'undefined') {
+      devtoolsOpen = true;
+      console.log(
+        '%c nothing to see here ',
+        'background:#6366f1;color:#fff;padding:8px 16px;font-size:20px;font-weight:bold;border:2px solid #fff;'
+      );
+      console.log('%c go away. ', 'color:#6366f1;font-size:14px;');
+      try {
+        write(msg("you werent supposed to see that."));
+      } catch (e) {}
+    }
+    devtoolsOpen = open;
+  };
+  setInterval(devtoolsCheck, 500);
 
 // boot eggs
 
