@@ -1874,6 +1874,8 @@
     saverEl.className = 'dvd-saver';
     saverEl.setAttribute('aria-hidden', 'true');
     document.body.appendChild(saverEl);
+    void saverEl.offsetWidth;
+    saverEl.classList.add('on');
     saverLogos = [];
 
     saverMax = Math.max(
@@ -1977,9 +1979,14 @@
     saverOn = false;
     cancelAnimationFrame(saverRaf);
     clearInterval(saverSpawnId);
-    if (saverEl) saverEl.remove();
+    const el = saverEl;
     saverEl = null;
     saverLogos = [];
+    if (el) {
+      // fade out, then remove once the transition has finished
+      el.classList.remove('on');
+      setTimeout(() => el.remove(), 650);
+    }
     pokeIdle();
   }
 
