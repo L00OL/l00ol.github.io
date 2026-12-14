@@ -390,6 +390,15 @@
     });
   }
 
+  function globToRegExp(glob) {
+    const escaped = glob
+      .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+      .replace(/\*/g, '.*')
+      .replace(/\?/g, '.');
+
+    return new RegExp(`^${escaped}$`);
+  }
+
   /* ------------------------------------------------------------------ *
    * Commands                                                           *
    * ------------------------------------------------------------------ */
@@ -404,6 +413,8 @@
         '  <span class="a">cat</span> <span class="dim">&lt;file&gt;</span> <span class="dim">print a file</span>',
         '  <span class="a">grep</span> <span class="dim">&lt;pattern&gt; &lt;file&gt;</span>',
         '             <span class="dim">search in file</span>',
+        '  <span class="a">find</span> <span class="dim">[dir] [-a] [-name &lt;pat&gt;]</span>',
+        '             <span class="dim">find files by name</span>',
         '  <span class="a">tree</span> <span class="dim">[dir]</span> <span class="dim">show the file tree</span>',
         '',
         '<span class="dim">general</span>',
@@ -535,7 +546,60 @@
       })();
     },
 
-    tree(args) {      const arg = args[0] ?? '.';
+    find(args) {
+      let arg = null;
+      let pattern = null;
+      let showHidden = false;
+
+      for (let i = 0; i < args.length; i++) {
+        const token = args[i];
+
+        if (token === '-a') {
+          showHidden = true;
+        } else if (token === '-name') {
+          pattern = args[++i];
+          if (pattern === undefined) return [msg("find: missing argument to '-name'")];
+        } else if (token.startsWith('-')) {
+          return [msg(`find: unknown predicate '${token}'`)];
+        } else if (arg === null) {
+          arg = token;
+        } else {
+          return [msg(`find: paths must precede expression: '${token}'`)];
+        }
+      }
+
+      const start = resolvePath(arg ?? '.');
+      const node = lookup(start);
+      if (!node) return [msg(`find: ${arg ?? '.'}: No such file or directory`)];
+
+      const match = pattern === null ? null : globToRegExp(pattern);
+      const hits = [];
+
+      const walk = (dir, path) => {
+        const names = Object.keys(dir)
+          .filter((name) => showHidden || !name.startsWith('.'))
+          .sort(byName);
+
+        for (const name of names) {
+          const child = dir[name];
+          const childPath = (path === '/' ? '' : path) + '/' + name;
+
+          if (match === null || match.test(name)) hits.push(childPath);
+          if (isDir(child)) walk(child, childPath);
+        }
+      };
+
+      if (isDir(node)) {
+        walk(node, start);
+      } else if (match === null || match.test(start.split('/').pop())) {
+        hits.push(start);
+      }
+
+      return hits.map((path) => esc(displayPath(path)));
+    },
+
+    tree(args) {
+      const arg = args[0] ?? '.';
       const target = resolvePath(arg);
       const node = lookup(target);
 
@@ -626,6 +690,18 @@
    * Execution                                                          *
    * ------------------------------------------------------------------ */
 
+  function tokenize(value) {
+    const tokens = [];
+    const matcher = /"([^"]*)"|'([^']*)'|(\S+)/g;
+    let match;
+
+    while ((match = matcher.exec(value)) !== null) {
+      tokens.push(match[1] ?? match[2] ?? match[3]);
+    }
+
+    return tokens;
+  }
+
   function execute(raw) {
     const value = raw.trim();
     if (!value || busy) return;
@@ -637,7 +713,7 @@
       return;
     }
 
-    const [name, ...args] = value.split(/\s+/);
+    const [name, ...args] = tokenize(value);
     const command = COMMANDS[name.toLowerCase()];
 
     if (!command) {
