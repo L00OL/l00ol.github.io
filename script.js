@@ -706,7 +706,7 @@
         linkRow('twitch', link('https://www.twitch.tv/l00olive', 'twitch.tv/l00olive')),
         linkRow('youtube', link('https://www.youtube.com/@OUTRUNmc', 'youtube.com/@OUTRUNmc')),
         linkRow('youtube', link('https://www.youtube.com/@L00OLcrafts', 'youtube.com/@L00OLcrafts')),
-        linkRow('discord', link('https://discord.gg/Dz5XNrkBWA', 'discord.gg/Dz5XNrkBWA')),
+        linkRow('discord', link('https://discord.com/users/1039934898942771230', 'discord.com/users/1039934898942771230')),
         linkRow('email', link('mailto:L00OL@icloud.com', 'L00OL@icloud.com'))
       ];
     },
