@@ -1532,8 +1532,8 @@
 
     const radius = Math.hypot(width, height) / 2 + size * 2;
     const repeats = Math.ceil((radius * 2) / (charW * 4)) + 1;
-    const text = 'L' + '00OL'.repeat(repeats);
-
+    const rare = Math.random() < 0.0002; // 1 in 5,000
+    const text = rare ? 'LOLOL'.repeat(repeats + 1) : 'L' + '00OL'.repeat(repeats);
     ctx.save();
     ctx.translate(width / 2, height / 2);
     ctx.rotate(backdropAngle);
@@ -1807,8 +1807,6 @@
       lines.push('<span class="dim">3.14159265...</span>');
     } else if (h === 13 && m === 37) {
       lines.push('<span class="a">1337</span>');
-    } else if (h === 4 && m === 20) {
-      lines.push('<span class="dim">chill...</span>');
     } else if (h === 0 && m === 0) {
       lines.push('<span class="dim">witching hour</span>');
     }
@@ -1849,8 +1847,14 @@
   const initialCommand = hashCommand();
   const eggLines = bootEggs();
 
+  const titleEl = document.querySelector('.title');
+  if (eggLines.length && titleEl) {
+    const origTitle = titleEl.textContent;
+    titleEl.textContent = `(${eggLines.join(', ')})`;
+    setTimeout(() => { titleEl.textContent = origTitle; }, 8000);
+  }
+
   if (window.__zerozero_is_404) {
-    if (eggLines.length) write(...eggLines);
     write(
       '4  4  000  4  4',
       '4  4 0  00 4  4',
@@ -1861,11 +1865,9 @@
       `<span class="p">${promptText()}</span>`
     );
   } else if (initialCommand) {
-    if (eggLines.length) write(...eggLines);
     write(`<span class="p">${promptText()}</span>${esc(initialCommand)}`);
     setTimeout(() => execute(initialCommand, true), 1500);
   } else {
-    if (eggLines.length) write(...eggLines);
     write(`<span class="p">${promptText()}</span>help`, COMMANDS.help());
   }
 
