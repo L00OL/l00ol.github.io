@@ -699,7 +699,6 @@
       return [
         linkRow('OUTRUN', link('https://outrunmc.com/', 'outrunmc.com')),
         linkRow('server', 'play.outrunmc.com'),
-        linkRow('imac-linux', link('https://github.com/zL00OL/imac-linux', 'github.com/zL00OL/imac-linux')),
         linkRow('github', link('https://github.com/zL00OL', 'github.com/zL00OL')),
         linkRow('spotify', link('https://open.spotify.com/user/31oyorup3xvodopb4nw5evoa6qme', 'open.spotify.com/user/31oyorup3xvodopb4nw5evoa6qme')),
         linkRow('twitch', link('https://www.twitch.tv/outrunmc', 'twitch.tv/outrunmc')),
