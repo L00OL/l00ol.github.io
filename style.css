@@ -386,6 +386,17 @@ body {
   to { opacity: 0; }
 }
 
+/* fade in after break, like the backdrop on load */
+
+.terminal.fade-in {
+  animation: term-fade-in 900ms ease-out;
+}
+
+@keyframes term-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @keyframes shake {
   0% { transform: translate(0, 0); }
   25% { transform: translate(-1px, 1px); }
@@ -401,6 +412,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .terminal.breaking,
+  .terminal.fade-in,
   .terminal.melt .row {
     animation: none;
   }

@@ -1343,6 +1343,11 @@
       terminal.style.visibility = '';
     }
 
+    // fade in like on page load, then the CRT power-on
+    terminal.classList.add('fade-in');
+    await sleep(900);
+    terminal.classList.remove('fade-in');
+
     screenOn();
     await sleep(1150);
 
