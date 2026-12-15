@@ -498,8 +498,8 @@ html.caps-lock {
   }
 
   body {
-    background: #000 !important;
-    color: var(--fg) !important;
+    background: #fff !important;
+    color: #000 !important;
     display: block !important;
     padding: 0 !important;
     margin: 0 !important;
@@ -514,14 +514,11 @@ html.caps-lock {
 
   #print-art {
     display: block !important;
-    position: absolute;
-    top: 10vh;
-    left: 50%;
-    transform: translateX(-50%);
+    text-align: center;
     font-size: 16px;
     line-height: 1.5;
     white-space: pre;
-    text-align: center;
     color: var(--accent);
+    margin-top: 10vh;
   }
 }
