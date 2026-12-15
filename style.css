@@ -65,6 +65,7 @@ body {
 
 .titlebar {
   position: relative;
+  z-index: 50;
   flex: 0 0 auto;
   height: 34px;
   display: flex;
