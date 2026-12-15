@@ -1952,8 +1952,8 @@
   };
 
   const STILL_ALIVE_LYRICS = [
-    { text: ' Forms FORM-29827281-12:\n', dur: 2 * STILL_ALIVE_NOTE_MS.note2_ms },
-    { text: 'Test Assessment Report\n\n', dur: STILL_ALIVE_NOTE_MS.note4_ms + STILL_ALIVE_NOTE_MS.note2_ms + STILL_ALIVE_NOTE_MS.note4_ms + STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: ' Forms FORM-29827281-12:\n', color: 'var(--accent)', dur: 2 * STILL_ALIVE_NOTE_MS.note2_ms },
+    { text: 'Test Assessment Report\n\n', color: 'var(--accent)', dur: STILL_ALIVE_NOTE_MS.note4_ms + STILL_ALIVE_NOTE_MS.note2_ms + STILL_ALIVE_NOTE_MS.note4_ms + STILL_ALIVE_NOTE_MS.note8_ms },
     { text: 'This was a triumph.\n', dur: 4 * STILL_ALIVE_NOTE_MS.note8_ms + STILL_ALIVE_NOTE_MS.note4_ms },
     { text: '', dur: STILL_ALIVE_NOTE_MS.note4_ms + STILL_ALIVE_NOTE_MS.note2_ms + STILL_ALIVE_NOTE_MS.note4_ms + STILL_ALIVE_NOTE_MS.note8_ms },
     { text: "I'm making a note here:\n", dur: 6 * STILL_ALIVE_NOTE_MS.note8_ms + STILL_ALIVE_NOTE_MS.note4_ms },
@@ -1981,8 +1981,8 @@
     { text: '', dur: STILL_ALIVE_NOTE_MS.note8_ms },
     { text: 'For the people who are\n', dur: 6 * STILL_ALIVE_NOTE_MS.note8_ms, image: 'APERTURE' },
     { text: 'Still alive.\n', dur: 4 * STILL_ALIVE_NOTE_MS.note8_ms },
-    { text: 'Forms FORM-55551-5:\n', dur: STILL_ALIVE_NOTE_MS.note1_ms, clear: true },
-    { text: 'Personal File Addendum:\n\n', dur: STILL_ALIVE_NOTE_MS.note1_ms },
+    { text: 'Forms FORM-55551-5:\n', color: 'var(--accent)', dur: STILL_ALIVE_NOTE_MS.note1_ms, clear: true },
+    { text: 'Personal File Addendum:\n\n', color: 'var(--accent)', dur: STILL_ALIVE_NOTE_MS.note1_ms },
     { text: '', dur: 3 * STILL_ALIVE_NOTE_MS.note4_ms },
     { text: "I'm not even angry...\n", dur: 4 * STILL_ALIVE_NOTE_MS.note8_ms + STILL_ALIVE_NOTE_MS.note4_ms },
     { text: '', dur: 5 * STILL_ALIVE_NOTE_MS.note4_ms },
@@ -2011,8 +2011,8 @@
     { text: 'For the people who are\n', dur: 3 * STILL_ALIVE_NOTE_MS.note4_ms, image: 'APERTURE' },
     { text: '', dur: STILL_ALIVE_NOTE_MS.note4_ms },
     { text: 'Still alive.\n', dur: 2 * STILL_ALIVE_NOTE_MS.note4_ms },
-    { text: 'Forms FORM-55551-6:\n', dur: STILL_ALIVE_NOTE_MS.note1_ms, clear: true },
-    { text: 'Personal File Addendum Addendum:\n\n', dur: STILL_ALIVE_NOTE_MS.note1_ms },
+    { text: 'Forms FORM-55551-6:\n', color: 'var(--accent)', dur: STILL_ALIVE_NOTE_MS.note1_ms, clear: true },
+    { text: 'Personal File Addendum Addendum:\n\n', color: 'var(--accent)', dur: STILL_ALIVE_NOTE_MS.note1_ms },
     { text: 'One last thing:\n\n', dur: STILL_ALIVE_NOTE_MS.note1_ms + STILL_ALIVE_NOTE_MS.note4dot_ms },
     { text: 'Go ahead and leave me...\n', dur: 8 * STILL_ALIVE_NOTE_MS.note8_ms },
     { text: '', dur: STILL_ALIVE_NOTE_MS.note1_ms },
@@ -2500,7 +2500,7 @@
 
     stillAliveLyricsEl = document.createElement('div');
     stillAliveLyricsEl.className = 'still-alive-lyrics';
-    stillAliveLyricsEl.style.cssText = 'width:100%;white-space:pre;color:var(--accent);';
+    stillAliveLyricsEl.style.cssText = 'width:100%;white-space:pre;color:var(--fg);';
     stillAliveOverlay.appendChild(stillAliveLyricsEl);
 
     stillAliveRunning = true;
@@ -2509,6 +2509,7 @@
 
     let line = 0;
     let char = 0;
+    let curSpan = null;
     const printNext = () => {
       if (!stillAliveRunning) return;
       const entry = STILL_ALIVE_LYRICS[line];
@@ -2516,16 +2517,25 @@
 
       if (entry.clear && char === 0) {
         stillAliveLyricsEl.textContent = '';
+        curSpan = null;
       }
 
       const text = (entry.text || '').trimStart();
+      if (!curSpan || curSpan.dataset.line != line) {
+        curSpan = document.createElement('span');
+        curSpan.dataset.line = line;
+        if (entry.color) curSpan.style.color = entry.color;
+        stillAliveLyricsEl.appendChild(curSpan);
+      }
+
       if (char < text.length) {
-        stillAliveLyricsEl.textContent += text[char];
+        curSpan.textContent += text[char];
         char++;
         setTimeout(printNext, 40);
       } else {
-        if (entry.text && !text.endsWith('\n')) stillAliveLyricsEl.textContent += '\n';
+        if (entry.text && !text.endsWith('\n')) curSpan.textContent += '\n';
         char = 0;
+        curSpan = null;
         line++;
         if (entry.dur > 0) setTimeout(printNext, entry.dur);
         else printNext();
