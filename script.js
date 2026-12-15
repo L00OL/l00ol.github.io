@@ -2628,12 +2628,11 @@
           const gain = audio.createGain();
           osc.type = 'square';
           osc.frequency.value = note.f;
-          gain.gain.setValueAtTime(0.12, when);
-          gain.gain.exponentialRampToValueAtTime(0.001, when + note.d / 1000 * 0.85);
+          gain.gain.setValueAtTime(0.1, when);
           osc.connect(gain);
           gain.connect(audio.destination);
           osc.start(when);
-          osc.stop(when + note.d / 1000 * 0.85);
+          osc.stop(when + note.d / 1000);
         } catch {}
       }
       t += note.d;
