@@ -3059,6 +3059,51 @@
 
   input.focus();
 
+  // caps lock: everything on the site becomes uppercase
+  let capsLock = false;
+  function applyCaps() {
+    document.documentElement.classList.toggle('caps-lock', capsLock);
+  }
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'CapsLock') capsLock = !capsLock;
+    else capsLock = event.getModifierState('CapsLock');
+    applyCaps();
+  });
+
+  // title eggs: low battery, offline
+  const baseTitle = document.title;
+  const titleState = { battery: null, offline: null };
+  function updateTitle() {
+    let t = null;
+    if (titleState.offline) t = 'offline.';
+    else if (titleState.battery) t = titleState.battery;
+    document.title = t || baseTitle;
+  }
+
+  if (!navigator.onLine) titleState.offline = true;
+  window.addEventListener('offline', () => {
+    titleState.offline = true;
+    updateTitle();
+  });
+  window.addEventListener('online', () => {
+    titleState.offline = false;
+    updateTitle();
+  });
+  updateTitle();
+
+  if ('getBattery' in navigator) {
+    navigator.getBattery().then((battery) => {
+      function batteryCheck() {
+        titleState.battery =
+          !battery.charging && battery.level <= 0.10 ? 'plug in.' : null;
+        updateTitle();
+      }
+      battery.addEventListener('levelchange', batteryCheck);
+      battery.addEventListener('chargingchange', batteryCheck);
+      batteryCheck();
+    });
+  }
+
   const reduceMotion =
     window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const bootOverlay = document.getElementById('crt');

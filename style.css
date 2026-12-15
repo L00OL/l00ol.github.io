@@ -460,3 +460,68 @@ body {
     transition: none;
   }
 }
+
+/* caps lock: everything becomes uppercase */
+html.caps-lock {
+  text-transform: uppercase;
+}
+
+/* light mode: you have to switch to dark to open the site */
+#darkmode {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  background: #0a0a0a;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: var(--font);
+}
+
+#darkmode p {
+  margin: 0;
+}
+
+/* print: only the l00ol art reaches the paper */
+#print-art {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 0;
+  }
+
+  body {
+    background: #000 !important;
+    color: var(--fg) !important;
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    height: auto !important;
+    align-items: normal !important;
+    justify-content: normal !important;
+  }
+
+  body > * {
+    display: none !important;
+  }
+
+  #print-art {
+    display: block !important;
+    position: absolute;
+    top: 10vh;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 16px;
+    line-height: 1.5;
+    white-space: pre;
+    text-align: center;
+    color: var(--accent);
+  }
+}
