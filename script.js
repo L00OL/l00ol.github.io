@@ -229,10 +229,6 @@
 
     etc: {
       hostname: 'zerozero\n',
-      motd:
-        'welcome.\n' +
-        '\n' +
-        'nothing here is real except the effort.\n',
       'os-release':
         'NAME="zerozero"\n' +
         'ID=zerozero\n' +
