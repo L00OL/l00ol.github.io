@@ -2564,9 +2564,9 @@
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const wide = window.innerWidth >= 550;
 
-    // the recording runs slower than the sheet tempo, stretch lyrics to match
-    const SONG_SCALE = 1.0214;
-    const SONG_OFFSET = 3.982;
+    // recording tempo differs from sheet tempo, stretch lyrics to match
+    const SONG_SCALE = 0.9968;
+    const SONG_OFFSET = -1.844;
 
     let audio;
     try {
