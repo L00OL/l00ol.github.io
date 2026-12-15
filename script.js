@@ -533,9 +533,9 @@
           '',
           '<span class="dim">eggs</span>',
           helpLine('42', '', 'the answer'),
-          helpLine('lol', '', 'lol'),
-          helpLine('bruh', '', 'bruh moment'),
-          helpLine('owo', '', 'owO'),
+          helpLine('lol', '', "what's funny"),
+          helpLine('bruh', '', 'i know'),
+          helpLine('owo', '', 'no'),
           '',
           '<span class="dim">window</span>',
           helpLine('break', '', 'shatter the window'),
@@ -928,15 +928,15 @@
     },
 
     lol() {
-      return ['lol'];
+      return ["what's funny."];
     },
 
     bruh() {
-      return ['bruh moment'];
+      return ['i know.'];
     },
 
     owo() {
-      return ['owO whats this?'];
+      return ['not that kind of terminal.'];
     },
 
     clear() {
