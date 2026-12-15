@@ -3254,7 +3254,6 @@
       I: '#818cf8', J: '#6366f1', L: '#a5b4fc', O: '#e9eaff',
       S: '#4f46e5', T: '#c7d2fe', Z: '#9d9bf5'
     };
-    const LETTER_COLOR = 'rgba(5, 5, 20, 0.5)';
     const TYPES = Object.keys(BASE);
     const ROTS = {};
     TYPES.forEach((type) => {
@@ -3487,7 +3486,7 @@
         Array.from({ length: COLS }, (_, x) => {
           const type = board[vy + VIS][x];
           return type
-            ? { text: type + type, cls: 'tk-c', bg: COLORS[type], color: LETTER_COLOR, weight: true }
+            ? { text: '  ', cls: 'tk-c', bg: COLORS[type] }
             : { text: '  ', cls: 'tk-e', bg: (x + vy) % 2 === 0 ? 'rgba(99, 102, 241, 0.09)' : null };
         }));
 
@@ -3499,7 +3498,7 @@
             if (vy < 0 || vy >= visRows) continue;
             grid[vy][px + x] = ghost
               ? { text: '  ', cls: 'tk-c', bg: `${COLORS[type]}26`, color: COLORS[type], ghost: true }
-              : { text: type + type, cls: 'tk-c', bg: COLORS[type], color: LETTER_COLOR, weight: true };
+              : { text: '  ', cls: 'tk-c', bg: COLORS[type] };
           }
         }
       };
@@ -3540,7 +3539,7 @@
           let len = 0;
           for (let x = 0; x < BASE[nextType][y].length; x++) {
             if (BASE[nextType][y][x]) {
-              html += `<span style="background:${COLORS[nextType]};color:${LETTER_COLOR};font-weight:700">${nextType}${nextType}</span>`;
+              html += `<span style="background:${COLORS[nextType]}">  </span>`;
               len += 2;
             } else {
               html += '  ';
