@@ -2495,6 +2495,14 @@
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const wide = window.innerWidth >= 701;
 
+    let audio;
+    try {
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+    } catch {
+      audio = null;
+    }
+    stillAliveAudio = audio;
+
     const terminal = document.querySelector('.terminal');
     terminal.classList.add('stillalive');
     stillAliveOverlay = document.createElement('div');
@@ -2520,9 +2528,12 @@
     input.blur();
 
     let line = 0;
+    let lineOffsetMs = 0;
     let char = 0;
     let curSpan = null;
-    const printNext = () => {
+    let audioT0 = null;
+
+    const scheduleNext = () => {
       if (!stillAliveRunning) return;
       const entry = STILL_ALIVE_LYRICS[line];
       if (!entry) { stop(); return; }
@@ -2550,25 +2561,73 @@
       const budget = entry.dur > 0 ? entry.dur : 400;
       const charDelay = Math.max(20, Math.floor(budget / Math.max(1, totalChars)));
 
-      if (char < totalChars) {
-        curSpan.textContent += text[char];
-        char++;
-        setTimeout(printNext, charDelay);
-      } else {
-        if (entry.text && !text.endsWith('\n')) curSpan.textContent += '\n';
+      // Anchor this entry's start to the audio clock so text and music stay locked together
+      const targetSec = audioT0 + lineOffsetMs / 1000;
+      const nowSec = stillAliveAudio ? stillAliveAudio.currentTime : Date.now() / 1000;
+      const delayMs = Math.max(0, (targetSec - nowSec) * 1000);
+
+      setTimeout(() => {
+        if (!stillAliveRunning) return;
         char = 0;
-        curSpan = null;
-        const typedTime = totalChars * charDelay;
-        const remain = Math.max(0, entry.dur - typedTime);
-        line++;
-        if (entry.dur > 0) setTimeout(printNext, remain);
-        else printNext();
-      }
+        const typeNextChar = () => {
+          if (!stillAliveRunning) return;
+          if (char < totalChars) {
+            curSpan.textContent += text[char];
+            char++;
+            setTimeout(typeNextChar, charDelay);
+          } else {
+            if (entry.text && !text.endsWith('\n')) curSpan.textContent += '\n';
+            curSpan = null;
+            lineOffsetMs += budget;
+            line++;
+            scheduleNext();
+          }
+        };
+        typeNextChar();
+      }, delayMs);
     };
 
-    printNext();
+    const startEverything = () => {
+      // Single timing anchor shared by music and text
+      audioT0 = stillAliveAudio ? stillAliveAudio.currentTime : Date.now() / 1000;
 
-    if (!reduce) playStillAliveMusic();
+      // Schedule all music notes from the same anchor
+      if (stillAliveAudio && !reduce) {
+        let t = 0;
+        for (const note of STILL_ALIVE_NOTES) {
+          if (!stillAliveRunning) break;
+          const when = audioT0 + t / 1000;
+          if (note.f > 0) {
+            try {
+              const osc = audio.createOscillator();
+              const gain = audio.createGain();
+              osc.type = 'square';
+              osc.frequency.value = note.f;
+              gain.gain.setValueAtTime(0.1, when);
+              osc.connect(gain);
+              gain.connect(audio.destination);
+              osc.start(when);
+              osc.stop(when + note.d / 1000);
+            } catch {}
+          }
+          t += note.d;
+        }
+      }
+
+      // Start text from the same anchor
+      scheduleNext();
+    };
+
+    if (stillAliveAudio) {
+      if (stillAliveAudio.state === 'running') {
+        startEverything();
+      } else {
+        stillAliveAudio.addEventListener('statechange', startEverything, { once: true });
+        try { stillAliveAudio.resume(); } catch {}
+      }
+    } else {
+      startEverything();
+    }
 
     function stop() {
       if (!stillAliveRunning) return;
@@ -2604,50 +2663,6 @@
 
     window.addEventListener('keydown', onStopKey, true);
     terminal.addEventListener('pointerdown', onStopPointer, true);
-  }
-
-  function playStillAliveMusic() {
-    let audio;
-    try {
-      audio = new (window.AudioContext || window.webkitAudioContext)();
-    } catch {
-      return;
-    }
-    stillAliveAudio = audio;
-
-    const startMusic = () => {
-      if (audio.state === 'suspended') {
-        try { audio.resume(); } catch {}
-      }
-      const start = audio.currentTime + 0.2; // 200ms visual lead-in for first chars
-      let t = 0;
-
-      for (const note of STILL_ALIVE_NOTES) {
-        if (!stillAliveRunning) break;
-        const when = start + t / 1000;
-        if (note.f > 0) {
-          try {
-            const osc = audio.createOscillator();
-            const gain = audio.createGain();
-            osc.type = 'square';
-            osc.frequency.value = note.f;
-            gain.gain.setValueAtTime(0.1, when);
-            osc.connect(gain);
-            gain.connect(audio.destination);
-            osc.start(when);
-            osc.stop(when + note.d / 1000);
-          } catch {}
-        }
-        t += note.d;
-      }
-    };
-
-    if (audio.state === 'running') {
-      startMusic();
-    } else {
-      audio.addEventListener('statechange', startMusic, { once: true });
-      try { audio.resume(); } catch {}
-    }
   }
 
 // snake
