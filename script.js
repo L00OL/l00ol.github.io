@@ -432,6 +432,7 @@
   let draft = '';
   let busy = false;
   let yesTimer = 0;
+  let yesStop = null;
   let matrixRunning = false;
   let snakeRunning = false;
   let konami = [];
@@ -636,6 +637,40 @@
   };
 
 // commands
+
+  function yesFlood(payload) {
+    if (yesTimer || matrixRunning || snakeRunning || smashing) return;
+
+    busy = true;
+    input.disabled = true;
+    input.blur();
+
+    const stop = () => {
+      if (!yesTimer) return;
+      clearInterval(yesTimer);
+      yesTimer = 0;
+      yesStop = null;
+      busy = false;
+      input.disabled = false;
+      window.removeEventListener('keydown', onYesKey, true);
+      write('<span class="dim">^C</span>');
+      setTimeout(() => input.focus(), 0);
+    };
+
+    const onYesKey = (event) => {
+      // event.code covers non-latin layouts where key isn't "c"
+      const keyC = event.key === 'c' || event.key === 'C' || event.code === 'KeyC';
+      const interrupt = event.key === 'Escape' || (event.ctrlKey && keyC);
+      if (!interrupt) return;
+      event.preventDefault();
+      event.stopPropagation();
+      stop();
+    };
+
+    yesStop = stop;
+    window.addEventListener('keydown', onYesKey, true);
+    yesTimer = setInterval(() => write(payload, payload, payload, payload), 16);
+  }
 
   const COMMANDS = {
     help(args) {
@@ -1055,35 +1090,7 @@
     },
 
     yes(args) {
-      if (yesTimer || matrixRunning || snakeRunning || smashing) return [];
-
-      const line = esc(args.length ? args.join(' ') : 'y');
-
-      busy = true;
-      input.disabled = true;
-      input.blur();
-
-      const stop = () => {
-        clearInterval(yesTimer);
-        yesTimer = 0;
-        busy = false;
-        input.disabled = false;
-        window.removeEventListener('keydown', onYesKey, true);
-        write('<span class="dim">^C</span>');
-        setTimeout(() => input.focus(), 0);
-      };
-
-      const onYesKey = (event) => {
-        const interrupt =
-          (event.ctrlKey && (event.key === 'c' || event.key === 'C')) || event.key === 'Escape';
-        if (!interrupt) return;
-        event.preventDefault();
-        event.stopPropagation();
-        stop();
-      };
-
-      window.addEventListener('keydown', onYesKey, true);
-      yesTimer = setInterval(() => write(line, line, line, line), 16);
+      yesFlood(esc(args.length ? args.join(' ') : 'y'));
       return [];
     },
 
@@ -2391,6 +2398,11 @@
   }
 
   function cancelLine() {
+    if (yesStop) {
+      yesStop();
+      return;
+    }
+
     write(
       `<span class="p">${promptText()}</span>${esc(input.value)}<span class="dim">^C</span>`
     );
