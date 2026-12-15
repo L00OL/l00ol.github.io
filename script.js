@@ -2511,6 +2511,14 @@
     stillAliveOverlay.className = 'still-alive-screen';
     terminal.insertBefore(stillAliveOverlay, terminal.firstChild);
 
+    // art always exists: right panel when wide, stacked on top when narrow
+    stillAliveArtEl = document.createElement('div');
+    stillAliveArtEl.className = 'still-alive-art';
+    stillAliveArtEl.style.cssText = wide
+      ? 'position:absolute;top:1vh;right:2vw;width:42ch;white-space:pre;font-size:var(--font);line-height:var(--row);color:var(--accent);pointer-events:none;'
+      : 'width:fit-content;margin:0 auto 1vh;white-space:pre;font-size:min(var(--font),2.55vw);line-height:1.25;color:var(--accent);pointer-events:none;';
+    stillAliveOverlay.appendChild(stillAliveArtEl);
+
     stillAliveLyricsEl = document.createElement('div');
     stillAliveLyricsEl.className = 'still-alive-lyrics';
     stillAliveLyricsEl.style.cssText = wide
@@ -2518,36 +2526,95 @@
       : 'width:100%;white-space:pre;color:var(--fg);';
     stillAliveOverlay.appendChild(stillAliveLyricsEl);
 
-    if (wide) {
-      stillAliveArtEl = document.createElement('div');
-      stillAliveArtEl.className = 'still-alive-art';
-      stillAliveArtEl.style.cssText = 'position:absolute;top:1vh;right:2vw;width:42ch;white-space:pre;font-size:var(--font);line-height:var(--row);color:var(--accent);pointer-events:none;';
-      stillAliveOverlay.appendChild(stillAliveArtEl);
-    }
-
     stillAliveRunning = true;
     input.disabled = true;
     input.blur();
 
-    // pre-compute absolute start offset (ms) for each line from t0
-    const lineStarts = [];
+    // one timeline in ms, shared by lyrics and notes
+    const starts = [];
     let off = 0;
     for (const entry of STILL_ALIVE_LYRICS) {
-      lineStarts.push(off);
-      off += entry.dur > 0 ? entry.dur : 400;
+      starts.push(off);
+      off += entry.dur > 0 ? entry.dur : 0;
     }
 
-    const startEverything = () => {
-      // Single anchor captured once — both music and text derive from it
-      const audioNow = stillAliveAudio ? stillAliveAudio.currentTime : 0;
-      const wallNow = performance.now();
+    let audioT0 = 0;
+    let wallT0 = 0;
+    let raf = 0;
+    let idx = 0;
+    let span = null;
+    let text = '';
+    let dur = 0;
+    let shown = 0;
 
-      // Music: schedule from audio clock "now"
+    const nowMs = () =>
+      stillAliveAudio
+        ? (stillAliveAudio.currentTime - audioT0) * 1000
+        : performance.now() - wallT0;
+
+    // rAF loop on the audio clock: shows whatever is due by now,
+    // so dropped frames catch up instead of drifting behind the music
+    const tick = () => {
+      if (!stillAliveRunning) return;
+      const now = nowMs();
+
+      while (idx < STILL_ALIVE_LYRICS.length) {
+        const entry = STILL_ALIVE_LYRICS[idx];
+
+        if (span === null) {
+          if (starts[idx] > now) break;
+          if (entry.clear) {
+            stillAliveLyricsEl.textContent = '';
+            stillAliveArtEl.textContent = '';
+          }
+          if (entry.image) {
+            const art = STILL_ALIVE_ART[entry.image];
+            if (art) stillAliveArtEl.textContent = art.join('\n');
+          }
+          text = entry.text || '';
+          dur = entry.dur > 0 ? entry.dur : 0;
+          shown = 0;
+          span = document.createElement('span');
+          if (entry.color) span.style.color = entry.color;
+          stillAliveLyricsEl.appendChild(span);
+        }
+
+        const step = text.length ? dur / text.length : 0;
+        let due = text.length;
+        if (step > 0) {
+          due = Math.min(text.length, Math.floor((now - starts[idx]) / step) + 1);
+        }
+        if (due > shown) {
+          span.textContent += text.slice(shown, due);
+          shown = due;
+        }
+
+        if (shown >= text.length && now >= starts[idx] + dur) {
+          span = null;
+          idx++;
+          continue;
+        }
+        break;
+      }
+
+      if (idx >= STILL_ALIVE_LYRICS.length) {
+        stop();
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+
+    const startEverything = () => {
+      if (!stillAliveRunning) return;
+      // both timelines anchored to the same instant
+      audioT0 = stillAliveAudio ? stillAliveAudio.currentTime + 0.15 : 0;
+      wallT0 = performance.now() + 150;
+
       if (stillAliveAudio && !reduce) {
         let t = 0;
         for (const note of STILL_ALIVE_NOTES) {
           if (!stillAliveRunning) break;
-          const when = audioNow + t / 1000;
+          const when = audioT0 + t / 1000;
           if (note.f > 0) {
             try {
               const osc = audio.createOscillator();
@@ -2564,51 +2631,7 @@
           t += note.d;
         }
       }
-
-      // Text: schedule from wall clock "now" — same rate as audio clock,
-      // so lineStarts[i] ms after wallNow == audioNow + lineStarts[i]/1000
-      for (let i = 0; i < STILL_ALIVE_LYRICS.length; i++) {
-        const delayMs = Math.max(0, lineStarts[i] - (performance.now() - wallNow));
-        setTimeout((function (idx) {
-          return () => {
-            if (!stillAliveRunning) return;
-            const entry = STILL_ALIVE_LYRICS[idx];
-            if (!entry) { stop(); return; }
-
-            if (entry.clear) {
-              stillAliveLyricsEl.textContent = '';
-              if (stillAliveArtEl) stillAliveArtEl.textContent = '';
-            }
-
-            if (entry.image && stillAliveArtEl) {
-              const art = STILL_ALIVE_ART[entry.image];
-              if (art) stillAliveArtEl.textContent = art.join('\n');
-            }
-
-            const text = (entry.text || '').trimStart();
-            const span = document.createElement('span');
-            if (entry.color) span.style.color = entry.color;
-            stillAliveLyricsEl.appendChild(span);
-
-            const totalChars = text.length;
-            const budget = entry.dur > 0 ? entry.dur : 400;
-            const charDelay = Math.max(20, Math.floor(budget / Math.max(1, totalChars)));
-
-            let char = 0;
-            const typeNext = () => {
-              if (!stillAliveRunning) return;
-              if (char < totalChars) {
-                span.textContent += text[char];
-                char++;
-                setTimeout(typeNext, charDelay);
-              } else {
-                if (entry.text && !text.endsWith('\n')) span.textContent += '\n';
-              }
-            };
-            typeNext();
-          };
-        })(i), delayMs);
-      }
+      raf = requestAnimationFrame(tick);
     };
 
     if (stillAliveAudio) {
@@ -2625,6 +2648,7 @@
     function stop() {
       if (!stillAliveRunning) return;
       stillAliveRunning = false;
+      cancelAnimationFrame(raf);
       if (stillAliveAudio) {
         try { stillAliveAudio.close(); } catch {}
         stillAliveAudio = null;
@@ -2638,8 +2662,8 @@
       terminal.classList.remove('stillalive');
       input.disabled = false;
       setTimeout(() => input.focus(), 0);
-      window.removeEventListener('keydown', onStopKey);
-      terminal.removeEventListener('pointerdown', onStopPointer);
+      window.removeEventListener('keydown', onStopKey, true);
+      terminal.removeEventListener('pointerdown', onStopPointer, true);
     }
 
     const onStopKey = (event) => {
