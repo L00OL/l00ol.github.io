@@ -708,11 +708,15 @@
 
       const hint =
         maxChars >= 60
-          ? ['<span class="dim">history: ↑ / ↓    autocomplete: tab    scroll: wheel / pgup / pgdn</span>']
+          ? [
+              '<span class="dim">history: ↑ / ↓    autocomplete: tab    scroll: wheel / pgup / pgdn</span>',
+              ''
+            ]
           : [
               '<span class="dim">history: ↑ / ↓</span>',
               '<span class="dim">autocomplete: tab</span>',
-              '<span class="dim">scroll: wheel / pgup / pgdn</span>'
+              '<span class="dim">scroll: wheel / pgup / pgdn</span>',
+              ''
             ];
 
       const filesystem = [
@@ -2616,11 +2620,6 @@
       : 'width:100%;white-space:pre;color:var(--fg);';
     stillAliveOverlay.appendChild(stillAliveLyricsEl);
 
-    const endingEl = document.createElement('div');
-    endingEl.className = 'still-alive-ending';
-    stillAliveOverlay.appendChild(endingEl);
-    const ENDING_TEXT = 'subject: lol\nstatus: still alive.';
-
     stillAliveRunning = true;
     input.disabled = true;
     input.blur();
@@ -2657,7 +2656,8 @@
     let dur = 0;
     let shown = 0;
     let endingStart = -1;
-    let endingShown = 0;
+    let offTimer = 0;
+    let offOverlay = null;
 
     // text waits out the output latency so it lands when the sound does
     const nowMs = () =>
@@ -2711,29 +2711,15 @@
       }
 
       if (idx >= STILL_ALIVE_LYRICS.length) {
-        // final chord done: tube dies, black screen, status report types itself
+        // final chord done: crt powers off, then hand the tab to about:blank
         if (endingStart < 0) {
           if (now < endAtMs) {
             raf = requestAnimationFrame(tick);
             return;
           }
           endingStart = now;
-          stillAliveOverlay.classList.add('ending');
-          endingEl.classList.add('show');
+          beginScreenOff();
         }
-        const t = now - endingStart;
-        if (t >= 650) {
-          const due = Math.min(ENDING_TEXT.length, Math.floor((t - 650) / 40) + 1);
-          if (due > endingShown) {
-            endingEl.textContent = ENDING_TEXT.slice(0, due);
-            endingShown = due;
-          }
-        }
-        if (t >= 3200) {
-          stop(true);
-          return;
-        }
-        raf = requestAnimationFrame(tick);
         return;
       }
       raf = requestAnimationFrame(tick);
@@ -2815,10 +2801,42 @@
       startEverything();
     }
 
-    function stop(natural = false) {
+    // mirror of screenOn(): window fades out while the beam collapses
+    // full screen -> line -> dot, then the tab transfers to about:blank
+    function beginScreenOff() {
+      cancelAnimationFrame(raf);
+      if (stillAliveSource) {
+        try { stillAliveSource.stop(); } catch {}
+        stillAliveSource = null;
+      }
+      if (reduce) {
+        window.location.href = 'about:blank';
+        return;
+      }
+      terminal.classList.add('crt-out');
+      offOverlay = document.createElement('div');
+      offOverlay.className = 'crt crt-off-overlay';
+      offOverlay.setAttribute('aria-hidden', 'true');
+      offOverlay.innerHTML = '<span class="crt-beam crt-beam-off"></span>';
+      terminal.appendChild(offOverlay);
+      offTimer = setTimeout(() => {
+        window.location.href = 'about:blank';
+      }, 1150);
+    }
+
+    function stop() {
       if (!stillAliveRunning) return;
       stillAliveRunning = false;
       cancelAnimationFrame(raf);
+      if (offTimer) {
+        clearTimeout(offTimer);
+        offTimer = 0;
+      }
+      if (offOverlay) {
+        offOverlay.remove();
+        offOverlay = null;
+      }
+      terminal.classList.remove('crt-out');
       if (stillAliveSource) {
         try { stillAliveSource.stop(); } catch {}
         stillAliveSource = null;
@@ -2835,7 +2853,6 @@
       }
       terminal.classList.remove('stillalive');
       input.disabled = false;
-      if (natural) write('<span class="dim">subject lol: still alive.</span>');
       setTimeout(() => input.focus(), 0);
       window.removeEventListener('keydown', onStopKey, true);
       terminal.removeEventListener('pointerdown', onStopPointer, true);
