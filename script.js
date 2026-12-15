@@ -7,7 +7,7 @@
   const fade = document.getElementById('fade');
 
   const HOME = '/home/lol';
-  const ROW_HEIGHT = 22;
+  const ROW_HEIGHT = 14;
   const MAX_BUFFER = 4000;
   const START = Date.now();
 
@@ -3116,6 +3116,8 @@
   let saverMax = 12;
   let saverOriginal = null;
   let saverCollisions = 0;
+  let saverFull = false;
+  let saverPending = false;
   let saverRaf = 0;
   let saverLast = 0;
   let idleSince = performance.now();
@@ -3134,14 +3136,27 @@
     logo.el.style.color = saverColors[logo.colorIdx];
   }
 
-  // every 5 collisions of the original logo, a new one joins --
-  // or, once the limit is reached, the oldest one deletes itself
+  // every 5 collisions of the original logo, something happens --
+  // below the limit a new one joins, at the limit they only leave
+  // until just the original is left, then it starts over
   function noteSaverCollision() {
     saverCollisions++;
     if (saverCollisions >= 5) {
       saverCollisions = 0;
-      if (saverLogos.length < saverMax) spawnSaverLogo(false);
-      else deleteSaverLogo();
+      saverPending = true;
+    }
+  }
+
+  function applySaverPending() {
+    if (!saverPending) return;
+    saverPending = false;
+    if (!saverFull && saverLogos.length >= saverMax) saverFull = true;
+    if (!saverFull) {
+      spawnSaverLogo(false);
+      if (saverLogos.length >= saverMax) saverFull = true;
+    } else {
+      deleteSaverLogo();
+      if (saverLogos.length <= 1) saverFull = false;
     }
   }
 
@@ -3232,6 +3247,8 @@
     );
     saverOriginal = spawnSaverLogo(true);
     saverCollisions = 0;
+    saverFull = false;
+    saverPending = false;
 
     wakeX = mouseX;
     wakeY = mouseY;
@@ -3314,6 +3331,8 @@
         }
       }
 
+      applySaverPending();
+
       for (const l of saverLogos) {
         l.x = Math.max(0, Math.min(l.x, maxXOf(l)));
         l.y = Math.max(0, Math.min(l.y, maxYOf(l)));
@@ -3335,6 +3354,8 @@
     saverLogos = [];
     saverOriginal = null;
     saverCollisions = 0;
+    saverFull = false;
+    saverPending = false;
     if (el) {
       // fade out, then remove once the transition has finished
       el.classList.remove('on');
