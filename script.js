@@ -266,9 +266,6 @@
             '404 pages, and at one point a lens flare on Facebook\n' +
             'whenever the visitor scrolled or clicked.\n' +
             '\n' +
-            'some websites still listen for it. this one has a keyboard:\n' +
-            '↑ ↑ ↓ ↓ ← → ← → B A\n' +
-            '\n' +
             'source: https://en.wikipedia.org/wiki/Konami_Code (CC BY-SA)\n'
         }
       }
