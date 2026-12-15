@@ -2274,6 +2274,31 @@
     if (!saverOn && performance.now() - idleSince >= 30000) startScreensaver();
   }, 1000);
 
+// narrator — the terminal comments on what you're doing
+
+  let narratorIdle = false;
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      write(msg('you went somewhere else.'));
+    } else {
+      write(msg('you\'re back.'));
+    }
+  });
+
+  window.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
+    write(msg('that won\'t do anything.'));
+  }, true);
+
+  setInterval(() => {
+    if (narratorIdle || busy || saverOn || snakeRunning || matrixRunning) return;
+    if (performance.now() - idleSince >= 60000) {
+      narratorIdle = true;
+      write(msg('still here.'));
+    }
+  }, 5000);
+
 // background
 
   let backdropAngle = null;
