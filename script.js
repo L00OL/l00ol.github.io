@@ -751,18 +751,12 @@
         ];
       }
 
-      const hint =
-        maxChars >= 60
-          ? [
-              '<span class="dim">history: ↑ / ↓    autocomplete: tab    scroll: wheel / pgup / pgdn</span>',
-              ''
-            ]
-          : [
-              '<span class="dim">history: ↑ / ↓</span>',
-              '<span class="dim">autocomplete: tab</span>',
-              '<span class="dim">scroll: wheel / pgup / pgdn</span>',
-              ''
-            ];
+      const hint = [
+        '<span class="dim">history: ↑ / ↓</span>',
+        '<span class="dim">autocomplete: tab</span>',
+        '<span class="dim">scroll: wheel / pgup / pgdn</span>',
+        ''
+      ];
 
       const filesystem = [
         '',
@@ -791,18 +785,16 @@
       ];
 
       // one row is taken by the prompt line itself
+      // pad before the hint so the shortcuts sit on the bottom row
       const available = Math.max(3, maxRows - 1);
-      const spaced = [...filesystem, '', ...general, ...hint];
-      const tight = [...filesystem, '', ...general];
-      const minimal = [...filesystem, ...general];
-      const layouts = [
-        [...filesystem, '', ...general, '', ...hint],
-        spaced,
-        tight,
-        minimal
-      ];
+      const withHint = (rows) => {
+        const pad = Math.floor(available - rows.length - hint.length);
+        return pad >= 0 ? [...rows, ...Array(pad).fill(''), ...hint] : null;
+      };
+      const base = [...filesystem, '', ...general];
+      const noGap = [...filesystem, ...general];
 
-      return layouts.find((rows) => rows.length <= available) || minimal;
+      return withHint(base) || withHint(noGap) || noGap;
     },
 
     ls(args) {
@@ -3563,8 +3555,8 @@
       } else {
         hudText('arrows: move/drop');
         hudText('space: slam');
-        hudText('up/x: spin · z: back');
-        hudText('p: pause · q: quit');
+        hudText('up/x: spin / z: back');
+        hudText('p: pause / q: quit');
       }
 
       const hudW = hud.reduce((max, entry) => Math.max(max, entry.len), 0);
