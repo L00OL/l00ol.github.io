@@ -147,7 +147,55 @@ body {
   display: block;
 }
 
-.terminal.snake .prompt-line {
+.tetris-screen {
+  position: absolute;
+  top: 34px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow: hidden;
+  padding-top: 10px;
+  touch-action: none;
+  user-select: none;
+  background: #000;
+}
+
+.tetris-text {
+  margin: 0;
+  color: #a5b4fc;
+  line-height: normal;
+  white-space: pre;
+}
+
+.tetris-text .tk-b {
+  color: #6366f1;
+}
+
+.tetris-text .tk-e0 {
+  color: rgba(99, 102, 241, 0.28);
+}
+
+.tetris-text .tk-e1 {
+  color: rgba(99, 102, 241, 0.13);
+}
+
+.tetris-text .tk-flash {
+  color: #e9eaff;
+  font-weight: 700;
+}
+
+.tetris-text .tk-btn {
+  color: #e9eaff;
+  background: rgba(99, 102, 241, 0.16);
+  cursor: pointer;
+}
+
+.terminal.snake .prompt-line,
+.terminal.tetris .prompt-line {
   opacity: 0;
   pointer-events: none;
 }
@@ -206,7 +254,8 @@ body {
 }
 
 .terminal.matrix .keybar,
-.terminal.snake .keybar {
+.terminal.snake .keybar,
+.terminal.tetris .keybar {
   opacity: 0;
   pointer-events: none;
 }

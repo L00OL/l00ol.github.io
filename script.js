@@ -475,6 +475,7 @@
   let yesStop = null;
   let matrixRunning = false;
   let snakeRunning = false;
+  let tetrisRunning = false;
   let konami = [];
 
   function probeCharWidth() {
@@ -688,7 +689,7 @@
 // commands
 
   function yesFlood(payload) {
-    if (yesTimer || matrixRunning || snakeRunning || smashing) return;
+    if (yesTimer || matrixRunning || snakeRunning || tetrisRunning || smashing) return;
 
     busy = true;
     input.disabled = true;
@@ -782,6 +783,7 @@
         helpLine('links', '[--cat]', 'links by category'),
         helpLine('cmatrix', '', 'indigo rain'),
         helpLine('snake', '', 'eat the dots'),
+        helpLine('tetris', '', 'stack the blocks'),
         helpLine('clear', '', 'clear the screen'),
         helpLine('date', '', 'current time'),
         helpLine('help', '[-a]', 'this list...?')
@@ -1162,6 +1164,11 @@
       return [];
     },
 
+    tetris() {
+      tetrisGame();
+      return [];
+    },
+
     dvd() {
       const reduce =
         window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1402,7 +1409,7 @@
   let smashing = false;
 
   async function smashWindow() {
-    if (smashing || busy) return;
+    if (smashing || busy || tetrisRunning) return;
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1639,7 +1646,7 @@
 // cmatrix
 
   function matrixRain() {
-    if (matrixRunning) return;
+    if (matrixRunning || tetrisRunning) return;
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2625,7 +2632,7 @@
   }
 
   function stillAlive() {
-    if (stillAliveRunning || matrixRunning || snakeRunning || smashing || saverOn) return;
+    if (stillAliveRunning || matrixRunning || snakeRunning || tetrisRunning || smashing || saverOn) return;
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2933,7 +2940,7 @@
 // snake
 
   function snakeGame() {
-    if (snakeRunning || matrixRunning) return;
+    if (snakeRunning || matrixRunning || tetrisRunning) return;
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -3192,6 +3199,617 @@
     frame = requestAnimationFrame(loop);
   }
 
+// tetris
+
+  function tetrisGame() {
+    if (tetrisRunning || snakeRunning || matrixRunning || stillAliveRunning || saverOn || smashing) return;
+
+    const reduce =
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (reduce) {
+      write(msg('tetris: animation disabled (prefers-reduced-motion)'));
+      return;
+    }
+
+    tetrisRunning = true;
+
+    const terminalEl = document.querySelector('.terminal');
+    const screen = document.createElement('div');
+    screen.className = 'tetris-screen';
+    screen.setAttribute('aria-hidden', 'true');
+    const pre = document.createElement('pre');
+    pre.className = 'tetris-text';
+    screen.appendChild(pre);
+    terminalEl.appendChild(screen);
+
+    const coarse =
+      window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const cellPx = (charWidth > 0 ? charWidth : 8) * 2;
+
+    // 10 x 20 visible, plus two hidden rows on top to spawn into
+    const COLS = 10;
+    const ROWS = 22;
+    const VIS = 2;
+
+    const rotateMatrix = (matrix) => {
+      const n = matrix.length;
+      const out = Array.from({ length: n }, () => Array(n).fill(0));
+      for (let y = 0; y < n; y++) {
+        for (let x = 0; x < n; x++) out[x][n - 1 - y] = matrix[y][x];
+      }
+      return out;
+    };
+
+    const BASE = {
+      I: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
+      J: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
+      L: [[0, 0, 1], [1, 1, 1], [0, 0, 0]],
+      O: [[1, 1], [1, 1]],
+      S: [[0, 1, 1], [1, 1, 0], [0, 0, 0]],
+      T: [[0, 1, 0], [1, 1, 1], [0, 0, 0]],
+      Z: [[1, 1, 0], [0, 1, 1], [0, 0, 0]]
+    };
+    const COLORS = {
+      I: '#818cf8', J: '#6366f1', L: '#a5b4fc', O: '#e9eaff',
+      S: '#4f46e5', T: '#c7d2fe', Z: '#9d9bf5'
+    };
+    const LETTER_COLOR = 'rgba(5, 5, 20, 0.5)';
+    const TYPES = Object.keys(BASE);
+    const ROTS = {};
+    TYPES.forEach((type) => {
+      ROTS[type] = [BASE[type]];
+      for (let i = 1; i < 4; i++) ROTS[type].push(rotateMatrix(ROTS[type][i - 1]));
+    });
+
+    const board = Array.from({ length: ROWS }, () => Array(COLS).fill(''));
+    let queue = [];
+    let current = null;
+    let nextType = null;
+    let score = 0;
+    let lines = 0;
+    let paused = false;
+    let gameOver = false;
+    let fallAcc = 0;
+    let lockTimer = 0;
+    let lockResets = 0;
+    let heldDown = false;
+    let leftHeld = false;
+    let rightHeld = false;
+    let dasDir = 0;
+    let dasAt = 0;
+    let dasLast = 0;
+    let flashText = '';
+    let flashTimer = 0;
+    let frame = 0;
+    let last = 0;
+    let dirty = true;
+
+    const level = () => Math.floor(lines / 10) + 1;
+    const matrixOf = (piece) => ROTS[piece.type][piece.rot];
+
+    function refillBag() {
+      queue = [...TYPES];
+      for (let i = queue.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [queue[i], queue[j]] = [queue[j], queue[i]];
+      }
+    }
+    function takeType() {
+      if (!queue.length) refillBag();
+      return queue.shift();
+    }
+    function peekType() {
+      if (!queue.length) refillBag();
+      return queue[0];
+    }
+
+    function collides(matrix, px, py) {
+      for (let y = 0; y < matrix.length; y++) {
+        for (let x = 0; x < matrix[y].length; x++) {
+          if (!matrix[y][x]) continue;
+          const bx = px + x;
+          const by = py + y;
+          if (bx < 0 || bx >= COLS || by >= ROWS) return true;
+          if (by >= 0 && board[by][bx]) return true;
+        }
+      }
+      return false;
+    }
+
+    function grounded() {
+      return current && collides(matrixOf(current), current.x, current.y + 1);
+    }
+
+    function ghostY() {
+      let gy = current.y;
+      while (!collides(matrixOf(current), current.x, gy + 1)) gy++;
+      return gy;
+    }
+
+    function resetLock() {
+      if (grounded() && lockResets < 15) {
+        lockTimer = 0;
+        lockResets++;
+      }
+    }
+
+    function tryMove(dx) {
+      if (!current || paused || gameOver) return;
+      if (!collides(matrixOf(current), current.x + dx, current.y)) {
+        current.x += dx;
+        resetLock();
+        dirty = true;
+      }
+    }
+
+    function tryRotate(dir) {
+      if (!current || paused || gameOver || current.type === 'O') return;
+      const nextRot = (current.rot + (dir > 0 ? 1 : 3)) % 4;
+      const matrix = ROTS[current.type][nextRot];
+      const kicks = current.type === 'I'
+        ? [[0, 0], [-1, 0], [1, 0], [0, -1], [-2, 0], [2, 0]]
+        : [[0, 0], [-1, 0], [1, 0], [0, -1], [-1, -1], [1, -1]];
+      for (const [kx, ky] of kicks) {
+        if (!collides(matrix, current.x + kx, current.y + ky)) {
+          current.x += kx;
+          current.y += ky;
+          current.rot = nextRot;
+          resetLock();
+          dirty = true;
+          return;
+        }
+      }
+    }
+
+    function spawnPiece() {
+      const type = takeType();
+      nextType = peekType();
+      const size = BASE[type].length;
+      current = {
+        type,
+        rot: 0,
+        x: Math.floor((COLS - size) / 2),
+        y: 0
+      };
+      lockTimer = 0;
+      lockResets = 0;
+      fallAcc = 0;
+      dirty = true;
+      if (collides(matrixOf(current), current.x, current.y)) stop(true);
+    }
+
+    function clearLines() {
+      let count = 0;
+      for (let y = ROWS - 1; y >= 0; y--) {
+        if (board[y].every((value) => value)) {
+          board.splice(y, 1);
+          board.unshift(Array(COLS).fill(''));
+          count++;
+          y++;
+        }
+      }
+      if (count) {
+        score += [0, 100, 200, 300, 400][count] * level();
+        lines += count;
+        flashText = ['', '', 'double', 'triple', 'tetris'][count] || '';
+        clearTimeout(flashTimer);
+        flashTimer = setTimeout(() => { flashText = ''; dirty = true; }, 1150);
+      }
+    }
+
+    function lockPiece() {
+      const matrix = matrixOf(current);
+      for (let y = 0; y < matrix.length; y++) {
+        for (let x = 0; x < matrix[y].length; x++) {
+          if (matrix[y][x] && current.y + y < VIS) {
+            stop(true);
+            return;
+          }
+        }
+      }
+      for (let y = 0; y < matrix.length; y++) {
+        for (let x = 0; x < matrix[y].length; x++) {
+          if (matrix[y][x]) board[current.y + y][current.x + x] = current.type;
+        }
+      }
+      clearLines();
+      if (!gameOver) spawnPiece();
+    }
+
+    function hardDrop() {
+      if (!current || paused || gameOver) return;
+      const gy = ghostY();
+      score += (gy - current.y) * 2;
+      current.y = gy;
+      lockPiece();
+    }
+
+    function stop(over) {
+      if (!tetrisRunning) return;
+      tetrisRunning = false;
+      gameOver = !!over;
+
+      cancelAnimationFrame(frame);
+      clearTimeout(flashTimer);
+      screen.remove();
+      terminalEl.classList.remove('tetris');
+      input.disabled = false;
+
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('resize', stopResize);
+
+      if (over) write(msg(`tetris: game over — score ${score}`));
+      setTimeout(() => input.focus(), 0);
+    }
+
+    function stopResize() {
+      stop(false);
+    }
+
+    const border = (text) => `<span class="tk-b">${text}</span>`;
+
+    function cellSpan(cell) {
+      let style = '';
+      if (cell.bg) style += `background:${cell.bg};`;
+      if (cell.color) style += `color:${cell.color};`;
+      if (cell.weight) style += 'font-weight:700;';
+      if (cell.ghost) style += `box-shadow:inset 0 0 0 2px ${cell.color};`;
+      const attr = style ? ` style="${style}"` : '';
+      return `<span class="${cell.cls}"${attr}>${cell.text}</span>`;
+    }
+
+    function shapeBounds(matrix) {
+      let minX = matrix[0].length;
+      let maxX = -1;
+      let minY = matrix.length;
+      let maxY = -1;
+      matrix.forEach((row, y) => row.forEach((value, x) => {
+        if (!value) return;
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+        minY = Math.min(minY, y);
+        maxY = Math.max(maxY, y);
+      }));
+      return { minX, minY, maxY };
+    }
+
+    function overlayRow(text) {
+      const inner = COLS * 2;
+      const pad = Math.max(0, Math.floor((inner - text.length) / 2));
+      return ' '.repeat(pad) + text + ' '.repeat(Math.max(0, inner - pad - text.length));
+    }
+
+    function render() {
+      const visRows = ROWS - VIS;
+      const grid = Array.from({ length: visRows }, (_, vy) =>
+        Array.from({ length: COLS }, (_, x) => {
+          const type = board[vy + VIS][x];
+          return type
+            ? { text: type + type, cls: 'tk-c', bg: COLORS[type], color: LETTER_COLOR, weight: true }
+            : { text: '  ', cls: 'tk-e', bg: (x + vy) % 2 === 0 ? 'rgba(99, 102, 241, 0.09)' : null };
+        }));
+
+      const put = (matrix, px, py, type, ghost) => {
+        for (let y = 0; y < matrix.length; y++) {
+          for (let x = 0; x < matrix[y].length; x++) {
+            if (!matrix[y][x]) continue;
+            const vy = py + y - VIS;
+            if (vy < 0 || vy >= visRows) continue;
+            grid[vy][px + x] = ghost
+              ? { text: '  ', cls: 'tk-c', bg: `${COLORS[type]}26`, color: COLORS[type], ghost: true }
+              : { text: type + type, cls: 'tk-c', bg: COLORS[type], color: LETTER_COLOR, weight: true };
+          }
+        }
+      };
+
+      if (current && !gameOver) {
+        const gy = ghostY();
+        if (gy !== current.y) put(matrixOf(current), current.x, gy, current.type, true);
+        put(matrixOf(current), current.x, current.y, current.type, false);
+      }
+
+      const bar = '─'.repeat(COLS * 2);
+      const linesOut = [`${border('┌' + bar + '┐')}`];
+      grid.forEach((row, vy) => {
+        if (paused && vy === 9) {
+          linesOut.push(`${border('│')}<span class="tk-flash">${overlayRow('paused')}</span>${border('│')}`);
+        } else if (!paused && flashText && vy === 10) {
+          linesOut.push(`${border('│')}<span class="tk-flash">${overlayRow(flashText)}</span>${border('│')}`);
+        } else {
+          linesOut.push(`${border('│')}${row.map(cellSpan).join('')}${border('│')}`);
+        }
+      });
+      linesOut.push(border('└' + bar + '┘'));
+
+      // side panel, same text rows as the board
+      const hud = [];
+      const hudText = (text) => hud.push({ html: text, len: text.length });
+      hudText('tetris');
+      hudText('');
+      hudText(`score ${score}`);
+      hudText(`level ${level()}`);
+      hudText(`lines ${lines}`);
+      hudText('');
+      hudText(`next ${nextType || ''}`);
+      if (nextType) {
+        const bounds = shapeBounds(BASE[nextType]);
+        for (let y = bounds.minY; y <= bounds.maxY; y++) {
+          let html = '';
+          let len = 0;
+          for (let x = 0; x < BASE[nextType][y].length; x++) {
+            if (BASE[nextType][y][x]) {
+              html += `<span style="background:${COLORS[nextType]};color:${LETTER_COLOR};font-weight:700">${nextType}${nextType}</span>`;
+              len += 2;
+            } else {
+              html += '  ';
+              len += 2;
+            }
+          }
+          hud.push({ html: html.trimEnd(), len });
+        }
+      }
+      hudText('');
+      if (coarse) {
+        hud.push({ html: '<span class="tk-btn" data-act="drop">[ slam ]</span>', len: 8 });
+        hudText('');
+        hud.push({ html: '<span class="tk-btn" data-act="quit">[ quit ]</span>', len: 8 });
+        hudText('');
+        hudText('tap: spin');
+        hudText('drag: move');
+        hudText('swipe up: spin');
+        hudText('flick down: slam');
+      } else {
+        hudText('arrows: move/drop');
+        hudText('space: slam');
+        hudText('up/x: spin · z: back');
+        hudText('p: pause · q: quit');
+      }
+
+      const hudW = hud.reduce((max, entry) => Math.max(max, entry.len), 0);
+      pre.innerHTML = linesOut.map((line, i) => {
+        const entry = hud[i];
+        if (!entry) return line;
+        return `${line}  ${entry.html}${' '.repeat(Math.max(0, hudW - entry.len))}`;
+      }).join('\n');
+    }
+
+    function onKey(event) {
+      if (gameOver) {
+        stop(false);
+        return;
+      }
+
+      const code = event.code || '';
+      const keyC = event.key === 'c' || event.key === 'C' || code === 'KeyC';
+      const keyQ = event.key === 'q' || event.key === 'Q' || code === 'KeyQ';
+      if (event.ctrlKey && keyC) {
+        event.preventDefault();
+        stop(false);
+        return;
+      }
+      if (event.key === 'Escape' || keyQ) {
+        event.preventDefault();
+        stop(false);
+        return;
+      }
+      if ((event.key === 'p' || event.key === 'P' || code === 'KeyP') && !event.repeat) {
+        event.preventDefault();
+        paused = !paused;
+        dirty = true;
+        return;
+      }
+
+      const isLeft = event.key === 'ArrowLeft' || code === 'KeyA';
+      const isRight = event.key === 'ArrowRight' || code === 'KeyD';
+      const isDown = event.key === 'ArrowDown' || code === 'KeyS';
+      const isSpinCw = event.key === 'ArrowUp' || code === 'KeyX' || code === 'KeyW';
+      const isSpinCcw = code === 'KeyZ';
+      const isSlam = event.key === ' ' || code === 'Space';
+
+      if (!isLeft && !isRight && !isDown && !isSpinCw && !isSpinCcw && !isSlam) return;
+      event.preventDefault();
+      if (paused) return;
+
+      if (isLeft) {
+        if (!leftHeld) {
+          leftHeld = true;
+          tryMove(-1);
+          dasDir = -1;
+          dasAt = performance.now();
+          dasLast = dasAt;
+        }
+      } else if (isRight) {
+        if (!rightHeld) {
+          rightHeld = true;
+          tryMove(1);
+          dasDir = 1;
+          dasAt = performance.now();
+          dasLast = dasAt;
+        }
+      } else if (isDown) {
+        heldDown = true;
+      } else if (isSpinCw) {
+        if (!event.repeat) tryRotate(1);
+      } else if (isSpinCcw) {
+        if (!event.repeat) tryRotate(-1);
+      } else if (isSlam) {
+        if (!event.repeat) hardDrop();
+      }
+    }
+
+    function onKeyUp(event) {
+      const code = event.code || '';
+      if (event.key === 'ArrowDown' || code === 'KeyS') heldDown = false;
+      if (event.key === 'ArrowLeft' || code === 'KeyA') {
+        leftHeld = false;
+        if (rightHeld) {
+          dasDir = 1;
+          dasAt = performance.now();
+          dasLast = dasAt;
+        } else {
+          dasDir = 0;
+        }
+      }
+      if (event.key === 'ArrowRight' || code === 'KeyD') {
+        rightHeld = false;
+        if (leftHeld) {
+          dasDir = -1;
+          dasAt = performance.now();
+          dasLast = dasAt;
+        } else {
+          dasDir = 0;
+        }
+      }
+    }
+
+    // touch: tap or swipe up spins, drag moves, flick down slams
+    let pointerId = null;
+    let pointerStart = null;
+    let pointerLast = null;
+    let pointerMoved = false;
+    let pointerSpun = false;
+
+    const pointOf = (event) => ({ x: event.clientX, y: event.clientY });
+
+    screen.addEventListener('pointerdown', (event) => {
+      const button = event.target.closest && event.target.closest('[data-act]');
+      if (button) {
+        event.preventDefault();
+        if (button.dataset.act === 'drop') hardDrop();
+        else if (button.dataset.act === 'quit') stop(false);
+        return;
+      }
+      if (event.pointerType !== 'touch' || !event.isPrimary || paused || gameOver) return;
+      pointerId = event.pointerId;
+      pointerStart = { ...pointOf(event), time: performance.now() };
+      pointerLast = pointOf(event);
+      pointerMoved = false;
+      pointerSpun = false;
+      try {
+        screen.setPointerCapture(event.pointerId);
+      } catch {
+        // capture is an optimisation, not a requirement
+      }
+      event.preventDefault();
+    });
+
+    screen.addEventListener('pointermove', (event) => {
+      if (event.pointerId !== pointerId || !pointerLast || !pointerStart) return;
+      const point = pointOf(event);
+      if (Math.max(Math.abs(point.x - pointerStart.x), Math.abs(point.y - pointerStart.y)) > 12) {
+        pointerMoved = true;
+      }
+
+      const stepX = Math.max(14, cellPx * 0.85);
+      let dx = point.x - pointerLast.x;
+      while (dx >= stepX) {
+        tryMove(1);
+        pointerLast.x += stepX;
+        dx -= stepX;
+      }
+      while (dx <= -stepX) {
+        tryMove(-1);
+        pointerLast.x -= stepX;
+        dx += stepX;
+      }
+
+      let dy = point.y - pointerLast.y;
+      const stepY = Math.max(14, cellPx);
+      while (dy >= stepY && current && !collides(matrixOf(current), current.x, current.y + 1)) {
+        current.y++;
+        score++;
+        dirty = true;
+        pointerLast.y += stepY;
+        dy -= stepY;
+      }
+
+      if (!pointerSpun && pointerStart.y - point.y > 70) {
+        tryRotate(1);
+        pointerSpun = true;
+        pointerLast.y = point.y;
+      }
+
+      event.preventDefault();
+    });
+
+    const endPointer = (event, settle) => {
+      if (event.pointerId !== pointerId || !pointerStart) return;
+      if (settle && !paused && !gameOver) {
+        const point = pointOf(event);
+        const duration = performance.now() - pointerStart.time;
+        const dy = point.y - pointerStart.y;
+        if (!pointerMoved && duration < 350) {
+          tryRotate(1);
+        } else if (dy > 65 && duration < 450) {
+          hardDrop();
+        }
+      }
+      pointerId = null;
+      pointerStart = null;
+      pointerLast = null;
+    };
+
+    screen.addEventListener('pointerup', (event) => endPointer(event, true));
+    screen.addEventListener('pointercancel', (event) => endPointer(event, false));
+
+    function loop(now) {
+      if (!tetrisRunning) return;
+
+      const dt = Math.min(250, last ? now - last : 0);
+      last = now;
+
+      const moveNow = performance.now();
+      if (!paused && dasDir && moveNow - dasAt > 140 && moveNow - dasLast >= 35) {
+        tryMove(dasDir);
+        dasLast = moveNow;
+      }
+
+      if (!paused && current && !gameOver) {
+        const baseInterval = Math.max(50, 1000 * Math.pow(0.8, level() - 1));
+        const interval = heldDown ? Math.max(15, baseInterval / 20) : baseInterval;
+
+        if (grounded()) {
+          lockTimer += dt;
+          fallAcc = 0;
+          if (lockTimer >= 500) lockPiece();
+        } else {
+          lockTimer = 0;
+          lockResets = 0;
+          fallAcc += dt;
+          while (fallAcc >= interval && current && !grounded()) {
+            current.y++;
+            if (heldDown) score++;
+            fallAcc -= interval;
+            dirty = true;
+          }
+          if (grounded()) fallAcc = 0;
+        }
+      }
+
+      if (!tetrisRunning) return;
+      if (dirty) {
+        render();
+        dirty = false;
+      }
+      frame = requestAnimationFrame(loop);
+    }
+
+    terminalEl.classList.add('tetris');
+    input.disabled = true;
+    input.blur();
+
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('resize', stopResize);
+
+    spawnPiece();
+    render();
+    dirty = false;
+    frame = requestAnimationFrame(loop);
+  }
+
 // crt power-on
 
   function screenOn() {
@@ -3345,7 +3963,7 @@
   }
 
   function startScreensaver() {
-    if (saverOn || snakeRunning || matrixRunning || smashing || busy || stillAliveRunning) return false;
+    if (saverOn || snakeRunning || matrixRunning || tetrisRunning || smashing || busy || stillAliveRunning) return false;
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -3677,7 +4295,7 @@
     }
 
     // fullscreen programs exit on the real keys, so send one
-    if (matrixRunning || stillAliveRunning) {
+    if (matrixRunning || stillAliveRunning || tetrisRunning) {
       window.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true, cancelable: true })
       );
@@ -3821,7 +4439,7 @@
 
   screen.addEventListener('pointerdown', (event) => {
     if (event.pointerType !== 'touch' || !event.isPrimary) return;
-    if (snakeRunning || matrixRunning || saverOn || smashing) return;
+    if (snakeRunning || matrixRunning || tetrisRunning || saverOn || smashing) return;
 
     touchId = event.pointerId;
     touchStart = event.clientY;
