@@ -1763,6 +1763,12 @@
     const old = document.getElementById('crt');
     if (old) old.remove();
 
+    // window fades in together with the overlay fade
+    terminal.classList.remove('crt-in');
+    void terminal.offsetWidth;
+    terminal.classList.add('crt-in');
+    setTimeout(() => terminal.classList.remove('crt-in'), 1300);
+
     const overlay = document.createElement('div');
     overlay.id = 'crt';
     overlay.className = 'crt';
@@ -2801,4 +2807,10 @@
 
     setTimeout(showBackdrop, 1500);
   }
+
+  // drop the boot fade class so replays can run it again
+  setTimeout(() => {
+    const term = document.querySelector('.terminal');
+    if (term) term.classList.remove('crt-in');
+  }, 1300);
 })();
