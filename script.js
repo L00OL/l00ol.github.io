@@ -3104,6 +3104,15 @@
     });
   }
 
+// printing: the terminal notices you printing it
+  window.addEventListener('beforeprint', () => {
+    write(msg('this page prints as l00ol. everything else is paper.'));
+  });
+
+  window.addEventListener('afterprint', () => {
+    write(msg('done.'));
+  });
+
   const reduceMotion =
     window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const bootOverlay = document.getElementById('crt');
