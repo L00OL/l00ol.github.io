@@ -2497,6 +2497,7 @@
       window.matchMedia && window.matchMedia('(pointer: fine) and (min-width: 701px)').matches;
 
     const terminal = document.querySelector('.terminal');
+    terminal.classList.add('stillalive');
     stillAliveOverlay = document.createElement('div');
     stillAliveOverlay.className = 'still-alive-screen';
     terminal.insertBefore(stillAliveOverlay, terminal.firstChild);
@@ -2577,6 +2578,7 @@
         stillAliveLyricsEl = null;
         stillAliveArtEl = null;
       }
+      terminal.classList.remove('stillalive');
       input.disabled = false;
       setTimeout(() => input.focus(), 0);
       window.removeEventListener('keydown', onStopKey);
