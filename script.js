@@ -3104,14 +3104,7 @@
     });
   }
 
-// printing: the terminal notices you printing it
-  window.addEventListener('beforeprint', () => {
-    write(msg('this page prints as l00ol. everything else is paper.'));
-  });
-
-  window.addEventListener('afterprint', () => {
-    write(msg('done.'));
-  });
+// printing: silent — only the art reaches the paper
 
   const reduceMotion =
     window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
