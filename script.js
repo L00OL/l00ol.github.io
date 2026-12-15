@@ -2596,8 +2596,8 @@
     stillAliveArtEl = document.createElement('div');
     stillAliveArtEl.className = 'still-alive-art';
     stillAliveArtEl.style.cssText = wide
-      ? 'position:absolute;top:1vh;right:2vw;width:42ch;white-space:pre;font-size:var(--font);line-height:var(--row);color:var(--accent);pointer-events:none;'
-      : 'width:fit-content;margin:0 auto 1vh;white-space:pre;font-size:min(var(--font),2.55vw);line-height:1.25;color:var(--accent);pointer-events:none;';
+      ? 'position:absolute;top:1vh;right:2vw;width:42ch;white-space:pre;font-size:var(--font);line-height:1;color:var(--accent);pointer-events:none;'
+      : 'width:fit-content;margin:0 auto 1vh;white-space:pre;font-size:min(var(--font),2.55vw);line-height:1;color:var(--accent);pointer-events:none;';
     stillAliveOverlay.appendChild(stillAliveArtEl);
 
     stillAliveLyricsEl = document.createElement('div');
