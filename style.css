@@ -126,6 +126,10 @@ body {
   touch-action: none;
 }
 
+.viewport {
+  will-change: transform;
+}
+
 .matrix-screen {
   position: absolute;
   inset: 0;
