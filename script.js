@@ -2565,8 +2565,8 @@
     const wide = window.innerWidth >= 550;
 
     // the recording runs slower than the sheet tempo, stretch lyrics to match
-    const SONG_SCALE = 1.0504;
-    const SONG_START_DELAY = 1.988;
+    const SONG_SCALE = 1.0214;
+    const SONG_OFFSET = 3.982;
 
     let audio;
     try {
@@ -2724,7 +2724,8 @@
               const src = audio.createBufferSource();
               src.buffer = buffer;
               src.connect(audio.destination);
-              src.start(audioT0 + SONG_START_DELAY);
+              if (SONG_OFFSET >= 0) src.start(audioT0, SONG_OFFSET);
+              else src.start(audioT0 - SONG_OFFSET, 0);
               stillAliveSource = src;
             } catch {
               playNotes();
