@@ -580,7 +580,7 @@
         helpLine('snake', '', 'eat the dots'),
         helpLine('clear', '', 'clear the screen'),
         helpLine('date', '', 'current time'),
-        helpLine('help', '[-a]', 'this list, or everything')
+        helpLine('help', '[-a]', 'this list...?')
       ];
 
       // one row is taken by the prompt line itself
