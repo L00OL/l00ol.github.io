@@ -2615,26 +2615,38 @@
     }
     stillAliveAudio = audio;
 
-    const start = audio.currentTime;
-    let t = 0;
-
-    for (const note of STILL_ALIVE_NOTES) {
-      if (!stillAliveRunning) break;
-      const when = start + t / 1000;
-      if (note.f > 0) {
-        try {
-          const osc = audio.createOscillator();
-          const gain = audio.createGain();
-          osc.type = 'square';
-          osc.frequency.value = note.f;
-          gain.gain.setValueAtTime(0.1, when);
-          osc.connect(gain);
-          gain.connect(audio.destination);
-          osc.start(when);
-          osc.stop(when + note.d / 1000);
-        } catch {}
+    const startMusic = () => {
+      if (audio.state === 'suspended') {
+        try { audio.resume(); } catch {}
       }
-      t += note.d;
+      const start = audio.currentTime + 0.2; // 200ms visual lead-in for first chars
+      let t = 0;
+
+      for (const note of STILL_ALIVE_NOTES) {
+        if (!stillAliveRunning) break;
+        const when = start + t / 1000;
+        if (note.f > 0) {
+          try {
+            const osc = audio.createOscillator();
+            const gain = audio.createGain();
+            osc.type = 'square';
+            osc.frequency.value = note.f;
+            gain.gain.setValueAtTime(0.1, when);
+            osc.connect(gain);
+            gain.connect(audio.destination);
+            osc.start(when);
+            osc.stop(when + note.d / 1000);
+          } catch {}
+        }
+        t += note.d;
+      }
+    };
+
+    if (audio.state === 'running') {
+      startMusic();
+    } else {
+      audio.addEventListener('statechange', startMusic, { once: true });
+      try { audio.resume(); } catch {}
     }
   }
 
