@@ -751,12 +751,18 @@
         ];
       }
 
-      const hint = [
-        '<span class="dim">history: ↑ / ↓</span>',
-        '<span class="dim">autocomplete: tab</span>',
-        '<span class="dim">scroll: wheel / pgup / pgdn</span>',
-        ''
-      ];
+      const hint =
+        maxChars >= 60
+          ? [
+              '<span class="dim">history: ↑ / ↓    autocomplete: tab    scroll: wheel / pgup / pgdn</span>',
+              ''
+            ]
+          : [
+              '<span class="dim">history: ↑ / ↓</span>',
+              '<span class="dim">autocomplete: tab</span>',
+              '<span class="dim">scroll: wheel / pgup / pgdn</span>',
+              ''
+            ];
 
       const filesystem = [
         '',
@@ -785,16 +791,18 @@
       ];
 
       // one row is taken by the prompt line itself
-      // pad before the hint so the shortcuts sit on the bottom row
       const available = Math.max(3, maxRows - 1);
-      const withHint = (rows) => {
-        const pad = Math.floor(available - rows.length - hint.length);
-        return pad >= 0 ? [...rows, ...Array(pad).fill(''), ...hint] : null;
-      };
-      const base = [...filesystem, '', ...general];
-      const noGap = [...filesystem, ...general];
+      const spaced = [...filesystem, '', ...general, ...hint];
+      const tight = [...filesystem, '', ...general];
+      const minimal = [...filesystem, ...general];
+      const layouts = [
+        [...filesystem, '', ...general, '', ...hint],
+        spaced,
+        tight,
+        minimal
+      ];
 
-      return withHint(base) || withHint(noGap) || noGap;
+      return layouts.find((rows) => rows.length <= available) || minimal;
     },
 
     ls(args) {
@@ -3543,20 +3551,31 @@
         }
       }
       hudText('');
+      // hints sit on the last interior row of the board
+      const padToBottom = (count) => {
+        const start = linesOut.length - 1 - count;
+        while (hud.length < start) hudText('');
+      };
       if (coarse) {
         hud.push({ html: '<span class="tk-btn" data-act="drop">[ slam ]</span>', len: 8 });
         hudText('');
         hud.push({ html: '<span class="tk-btn" data-act="quit">[ quit ]</span>', len: 8 });
         hudText('');
+        padToBottom(4);
         hudText('tap: spin');
         hudText('drag: move');
         hudText('swipe up: spin');
         hudText('flick down: slam');
       } else {
-        hudText('arrows: move/drop');
+        padToBottom(8);
+        hudText('arrows: move');
+        hudText('down: soft drop');
         hudText('space: slam');
-        hudText('up/x: spin / z: back');
-        hudText('p: pause / q: quit');
+        hudText('up: spin');
+        hudText('x: spin');
+        hudText('z: spin back');
+        hudText('p: pause');
+        hudText('q: quit');
       }
 
       const hudW = hud.reduce((max, entry) => Math.max(max, entry.len), 0);
