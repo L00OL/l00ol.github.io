@@ -427,12 +427,6 @@
   let screenHeight = 0;
   let rowHeight = ROW_HEIGHT;
   let offset = 0;
-  let scrollPx = 0;
-  const rowHeights = new Map();
-  let leadPad = 0;
-  let padSide = null;
-  let padSize = 0;
-  let glideFrame = 0;
   let history = [];
   let index = 0;
   let draft = '';
@@ -466,186 +460,62 @@
     screenHeight = innerHeight;
     maxRows = Math.max(3, Math.floor(innerHeight / rowHeight));
 
-    rowHeights.clear();
     render();
   }
 
-  function paint(view, start) {
+  function paint(view) {
     viewport.innerHTML = view.map((row) => `<div class="row">${row}</div>`).join('');
-
-    // remember how many rows each line actually takes, wrapping included
-    if (start !== undefined) {
-      const kids = viewport.children;
-      for (let i = 0; i < kids.length; i++) {
-        rowHeights.set(start + i, quantize(kids[i].getBoundingClientRect().height));
-      }
-    }
-
-    applyScrollPx();
-  }
-
-  // rows are always a whole number of lines tall
-  function quantize(height) {
-    return Math.max(1, Math.round(height / rowHeight)) * rowHeight;
-  }
-
-  function stopGlide() {
-    if (glideFrame) cancelAnimationFrame(glideFrame);
-    glideFrame = 0;
-  }
-
-  // partial-row offset, so touch scrolling moves by the pixel
-  function applyScrollPx() {
-    const y = scrollPx - leadPad;
-    viewport.style.transform = y ? `translateY(${y}px)` : '';
-  }
-
-  // how far one line of the wheel has to travel to bring in the next row
-  function rowStep(dir) {
-    const end = rows.length - offset;
-    const start = end <= maxRows ? 0 : end - maxRows;
-    const h = rowHeights.get(dir > 0 ? start - 1 : end);
-    return h > 0 ? h : rowHeight;
-  }
-
-  function settleScroll() {
-    let moved = false;
-    let step = rowStep(1);
-
-    while (scrollPx >= step) {
-      offset += 1;
-      scrollPx -= step;
-      moved = true;
-      step = rowStep(1);
-    }
-
-    step = rowStep(-1);
-    while (scrollPx <= -step) {
-      offset -= 1;
-      scrollPx += step;
-      moved = true;
-      step = rowStep(-1);
-    }
-
-    const max = Math.max(0, rows.length - maxRows);
-    if (offset > max) {
-      offset = max;
-      if (scrollPx > 0) scrollPx = 0;
-    }
-    if (offset < 0) {
-      offset = 0;
-      if (scrollPx < 0) scrollPx = 0;
-    }
-    if (offset === 0 && scrollPx < 0) scrollPx = 0;
-    if (offset === max && scrollPx > 0) scrollPx = 0;
-
-    const want =
-      scrollPx > 0 && offset < max
-        ? 'lead'
-        : scrollPx < 0 && offset > 0
-          ? 'trail'
-          : null;
-
-    if (moved || want !== padSide) render();
-    else applyScrollPx();
-  }
-
-  // land on a whole row so the terminal never rests between lines
-  function snapScroll() {
-    if (!scrollPx) return;
-
-    const step = padSide === 'lead' ? leadPad : padSide === 'trail' ? padSize : rowHeight;
-    if (scrollPx >= step / 2) scrollPx = step;
-    else if (scrollPx <= -step / 2) scrollPx = -step;
-    else scrollPx = 0;
-    settleScroll();
   }
 
   function render() {
     const maxOffset = Math.max(0, rows.length - maxRows);
     offset = Math.min(Math.max(0, offset), maxOffset);
 
-    let end = rows.length - offset;
+    const end = rows.length - offset;
     const atTop = end <= maxRows;
-    let start = atTop ? 0 : end - maxRows;
-    let fitRan = false;
+    const view = atTop ? rows.slice(0, maxRows) : rows.slice(end - maxRows, end);
 
-    leadPad = 0;
-    padSide = null;
-    padSize = 0;
-    paint(rows.slice(start, end), start);
+    paint(view);
 
-    if (viewport.getBoundingClientRect().height > screenHeight + 0.5) {
-      // Find the largest window that still fits, dropping from the bottom
-      // when the view is anchored to the top, and from the top otherwise.
-      let low = 1;
-      let high = end - start - 1;
-      let best = end - start - 1;
+    if (viewport.getBoundingClientRect().height <= screenHeight + 0.5) return;
 
-      while (low <= high) {
-        const drop = (low + high) >> 1;
-        const s = atTop ? start : start + drop;
-        const e = atTop ? end - drop : end;
+    // Find the largest window that still fits, dropping from the bottom
+    // when the view is anchored to the top, and from the top otherwise.
+    let low = 1;
+    let high = view.length - 1;
+    let best = view.length - 1;
 
-        paint(rows.slice(s, e), s);
+    while (low <= high) {
+      const drop = (low + high) >> 1;
+      const candidate = atTop ? view.slice(0, view.length - drop) : view.slice(drop);
 
-        if (viewport.getBoundingClientRect().height <= screenHeight + 0.5) {
-          best = drop;
-          high = drop - 1;
-        } else {
-          low = drop + 1;
-        }
-      }
+      paint(candidate);
 
-      if (atTop) end -= best;
-      else start += best;
-      fitRan = true;
-    }
-
-    // a spare line on the edge that the pixel offset is opening up
-    if (scrollPx > 0 && start > 0) {
-      start -= 1;
-      padSide = 'lead';
-    } else if (scrollPx < 0 && end < rows.length) {
-      end += 1;
-      padSide = 'trail';
-    }
-
-    if (padSide || fitRan) {
-      paint(rows.slice(start, end), start);
-
-      if (padSide === 'lead') {
-        leadPad = quantize(viewport.firstElementChild.getBoundingClientRect().height);
-        applyScrollPx();
-      } else if (padSide === 'trail') {
-        padSize = quantize(viewport.lastElementChild.getBoundingClientRect().height);
+      if (viewport.getBoundingClientRect().height <= screenHeight + 0.5) {
+        best = drop;
+        high = drop - 1;
+      } else {
+        low = drop + 1;
       }
     }
+
+    paint(atTop ? view.slice(0, view.length - best) : view.slice(best));
   }
 
   function write(...lines) {
     for (const line of lines.flat()) rows.push(line);
-    if (rows.length > MAX_BUFFER) {
-      rows = rows.slice(-MAX_BUFFER);
-      rowHeights.clear();
-    }
-    stopGlide();
+    if (rows.length > MAX_BUFFER) rows = rows.slice(-MAX_BUFFER);
     offset = 0;
-    scrollPx = 0;
     render();
   }
 
   function scrollBy(amount) {
-    stopGlide();
-    scrollPx = 0;
     offset += amount;
     render();
   }
 
   function scrollToBottom() {
-    stopGlide();
     offset = 0;
-    scrollPx = 0;
     render();
   }
 
@@ -1311,9 +1181,7 @@
 
     if (name.toLowerCase() === 'clear') {
       rows = [];
-      rowHeights.clear();
       offset = 0;
-      scrollPx = 0;
       render();
       return;
     }
@@ -2630,9 +2498,7 @@
     } else if (event.key === 'l' && event.ctrlKey) {
       event.preventDefault();
       rows = [];
-      rowHeights.clear();
       offset = 0;
-      scrollPx = 0;
       render();
     }
   });
@@ -2657,7 +2523,7 @@
   }
 
   input.addEventListener('input', () => {
-    if (offset > 0 || scrollPx) scrollToBottom();
+    if (offset > 0) scrollToBottom();
   });
 
   document.querySelector('.terminal').addEventListener('wheel', (event) => {
@@ -2674,69 +2540,34 @@
   });
 
   let touchStart = null;
-  let touchTime = 0;
-  let touchVel = 0;
+  let touchLines = 0;
+
+  // one line per this many pixels of travel
+  const TOUCH_STEP = 20;
 
   screen.addEventListener('touchstart', (event) => {
-    stopGlide();
     touchStart = event.touches[0].clientY;
-    touchTime = performance.now();
-    touchVel = 0;
+    touchLines = 0;
   }, { passive: true });
 
   screen.addEventListener('touchmove', (event) => {
     if (touchStart === null) return;
 
-    const y = event.touches[0].clientY;
-    const dy = y - touchStart;
-    touchStart = y;
+    // count the whole swipe, not the last little movement
+    const lines = Math.trunc((event.touches[0].clientY - touchStart) / TOUCH_STEP);
+    const delta = lines - touchLines;
+    if (!delta) return;
 
-    const now = performance.now();
-    const dt = now - touchTime;
-    if (dt > 0) touchVel = (dy / dt) * 16;
-    touchTime = now;
-
-    scrollPx += dy;
-    settleScroll();
+    scrollBy(delta);
+    touchLines = lines;
   }, { passive: true });
 
   screen.addEventListener('touchend', () => {
     touchStart = null;
-
-    // the finger rested before lifting, so there is no throw
-    const idle = Math.max(0, performance.now() - touchTime);
-    touchVel *= Math.pow(0.93, idle / 16.7);
-
-    if (Math.abs(touchVel) < 0.2) {
-      snapScroll();
-      return;
-    }
-
-    let lastFrame = performance.now();
-
-    // glide on, losing speed, until it settles or hits the ends
-    const glide = (now) => {
-      glideFrame = 0;
-      const dt = Math.min(3, Math.max(0.2, (now - lastFrame) / 16.7 || 1));
-      lastFrame = now;
-
-      scrollPx += touchVel * dt;
-      touchVel *= Math.pow(0.93, dt);
-      settleScroll();
-
-      if (Math.abs(touchVel) < 0.15) {
-        snapScroll();
-        return;
-      }
-      glideFrame = requestAnimationFrame(glide);
-    };
-
-    glideFrame = requestAnimationFrame(glide);
   }, { passive: true });
 
   screen.addEventListener('touchcancel', () => {
     touchStart = null;
-    stopGlide();
   }, { passive: true });
 
   window.addEventListener('resize', measure);
