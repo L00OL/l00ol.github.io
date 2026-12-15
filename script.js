@@ -1652,12 +1652,22 @@
       terminal.classList.remove('matrix');
       input.disabled = false;
 
-      window.removeEventListener('keydown', stop);
+      window.removeEventListener('keydown', onStopKey);
       window.removeEventListener('resize', stop);
       terminal.removeEventListener('pointerdown', stop);
 
       setTimeout(() => input.focus(), 0);
       matrixRunning = false;
+    }
+
+    function onStopKey(event) {
+      // event.code covers non-latin layouts where key isn't c/q
+      const keyC = event.key === 'c' || event.key === 'C' || event.code === 'KeyC';
+      const keyQ = event.key === 'q' || event.key === 'Q' || event.code === 'KeyQ';
+      if (event.key === 'Escape' || (event.ctrlKey && keyC) || keyQ) {
+        event.preventDefault();
+        stop();
+      }
     }
 
     function draw(now) {
@@ -1699,7 +1709,7 @@
       frame = requestAnimationFrame(draw);
     }
 
-    window.addEventListener('keydown', stop);
+    window.addEventListener('keydown', onStopKey);
     window.addEventListener('resize', stop);
     if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
       terminal.addEventListener('pointerdown', stop);
@@ -2781,11 +2791,14 @@
     }
 
     const onStopKey = (event) => {
-      if (event.key === 'Escape' || (event.ctrlKey && event.key === 'c')) {
+      // event.code covers non-latin layouts where key isn't c/q
+      const keyC = event.key === 'c' || event.key === 'C' || event.code === 'KeyC';
+      const keyQ = event.key === 'q' || event.key === 'Q' || event.code === 'KeyQ';
+      if (event.key === 'Escape' || (event.ctrlKey && keyC) || keyQ) {
         event.preventDefault();
         event.stopPropagation();
+        stop();
       }
-      stop();
     };
 
     const onStopPointer = (event) => {
@@ -3520,6 +3533,14 @@
   function cancelLine() {
     if (yesStop) {
       yesStop();
+      return;
+    }
+
+    // fullscreen programs exit on the real keys, so send one
+    if (matrixRunning || stillAliveRunning) {
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true, cancelable: true })
+      );
       return;
     }
 
