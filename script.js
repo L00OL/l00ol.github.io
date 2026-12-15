@@ -2663,7 +2663,9 @@
     };
 
     window.addEventListener('keydown', onStopKey, true);
-    terminal.addEventListener('pointerdown', onStopPointer, true);
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+      terminal.addEventListener('pointerdown', onStopPointer, true);
+    }
   }
 
 // snake
