@@ -2537,6 +2537,25 @@
   let stillAliveOverlay = null;
   let stillAliveLyricsEl = null;
   let stillAliveArtEl = null;
+  let stillAliveSource = null;
+  let stillAliveSongPromise = null;
+
+  // the real recording, fetched once
+  function loadStillAliveSong(ctx) {
+    if (!stillAliveSongPromise) {
+      stillAliveSongPromise = fetch('still-alive.mp3')
+        .then((r) => {
+          if (!r.ok) throw new Error('song');
+          return r.arrayBuffer();
+        })
+        .then((ab) => ctx.decodeAudioData(ab))
+        .catch((e) => {
+          stillAliveSongPromise = null;
+          throw e;
+        });
+    }
+    return stillAliveSongPromise;
+  }
 
   function stillAlive() {
     if (stillAliveRunning || matrixRunning || snakeRunning || smashing || saverOn) return;
@@ -2544,6 +2563,10 @@
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const wide = window.innerWidth >= 550;
+
+    // the recording runs slower than the sheet tempo, stretch lyrics to match
+    const SONG_SCALE = 1.0504;
+    const SONG_START_DELAY = 1.988;
 
     let audio;
     try {
@@ -2583,7 +2606,7 @@
     const starts = [];
     let off = 0;
     for (const entry of STILL_ALIVE_LYRICS) {
-      starts.push(off);
+      starts.push(off * SONG_SCALE);
       const t = entry.text || '';
       off += entry.dur > 0 ? (t ? Math.floor(entry.dur / t.length) * t.length : entry.dur) : 0;
     }
@@ -2624,7 +2647,7 @@
             if (art) stillAliveArtEl.textContent = art.join('\n');
           }
           text = entry.text || '';
-          dur = entry.dur > 0 ? (text ? Math.floor(entry.dur / text.length) * text.length : entry.dur) : 0;
+          dur = entry.dur > 0 ? (text ? Math.floor(entry.dur / text.length) * text.length : entry.dur) * SONG_SCALE : 0;
           shown = 0;
           span = document.createElement('span');
           if (entry.color) span.style.color = entry.color;
@@ -2658,36 +2681,66 @@
 
     const startEverything = () => {
       if (!stillAliveRunning) return;
-      // both timelines anchored to the same instant
-      audioT0 = stillAliveAudio ? stillAliveAudio.currentTime + 0.15 : 0;
-      wallT0 = performance.now() + 150;
-      outLagMs =
-        stillAliveAudio && typeof stillAliveAudio.outputLatency === 'number'
-          ? stillAliveAudio.outputLatency * 1000
-          : 0;
 
-      if (stillAliveAudio && !reduce) {
+      // both timelines anchored to the same instant
+      const anchor = () => {
+        audioT0 = stillAliveAudio ? stillAliveAudio.currentTime + 0.15 : 0;
+        wallT0 = performance.now() + 150;
+        outLagMs =
+          stillAliveAudio && typeof stillAliveAudio.outputLatency === 'number'
+            ? stillAliveAudio.outputLatency * 1000
+            : 0;
+      };
+
+      // only if the recording cannot load: sheet notes, softer
+      const playNotes = () => {
         let t = 0;
         for (const note of STILL_ALIVE_NOTES) {
           if (!stillAliveRunning) break;
-          const when = audioT0 + t / 1000;
+          const when = audioT0 + (t * SONG_SCALE) / 1000;
           if (note.f > 0) {
             try {
               const osc = audio.createOscillator();
               const gain = audio.createGain();
               osc.type = 'square';
               osc.frequency.value = note.f;
-              gain.gain.setValueAtTime(0.1, when);
+              gain.gain.setValueAtTime(0.06, when);
               osc.connect(gain);
               gain.connect(audio.destination);
               osc.start(when);
-              osc.stop(when + note.d / 1000);
+              osc.stop(when + (note.d * SONG_SCALE) / 1000);
             } catch {}
           }
           t += note.d;
         }
+      };
+
+      if (stillAliveAudio && !reduce) {
+        loadStillAliveSong(stillAliveAudio)
+          .then((buffer) => {
+            if (!stillAliveRunning) return;
+            anchor();
+            try {
+              const src = audio.createBufferSource();
+              src.buffer = buffer;
+              src.connect(audio.destination);
+              src.start(audioT0 + SONG_START_DELAY);
+              stillAliveSource = src;
+            } catch {
+              playNotes();
+            }
+            raf = requestAnimationFrame(tick);
+          })
+          .catch(() => {
+            if (!stillAliveRunning) return;
+            anchor();
+            playNotes();
+            raf = requestAnimationFrame(tick);
+          });
+      } else {
+        anchor();
+        raf = requestAnimationFrame(tick);
       }
-      raf = requestAnimationFrame(tick);
     };
 
     if (stillAliveAudio) {
@@ -2705,6 +2758,10 @@
       if (!stillAliveRunning) return;
       stillAliveRunning = false;
       cancelAnimationFrame(raf);
+      if (stillAliveSource) {
+        try { stillAliveSource.stop(); } catch {}
+        stillAliveSource = null;
+      }
       if (stillAliveAudio) {
         try { stillAliveAudio.close(); } catch {}
         stillAliveAudio = null;
