@@ -3218,9 +3218,7 @@
 // narrator — the terminal comments on what you're doing
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      write(msg('you went somewhere else.'));
-    } else {
+    if (!document.hidden) {
       write(msg('you\'re back.'));
     }
   });
