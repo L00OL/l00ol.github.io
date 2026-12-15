@@ -2511,7 +2511,7 @@
     if (wide) {
       stillAliveArtEl = document.createElement('div');
       stillAliveArtEl.className = 'still-alive-art';
-      stillAliveArtEl.style.cssText = 'position:absolute;top:0;right:2vw;width:42ch;white-space:pre;font-size:12px;line-height:1;color:var(--accent);pointer-events:none;';
+      stillAliveArtEl.style.cssText = 'position:absolute;top:1vh;right:2vw;width:42ch;white-space:pre;font-size:var(--font);line-height:var(--row);color:var(--accent);pointer-events:none;';
       stillAliveOverlay.appendChild(stillAliveArtEl);
     }
 
