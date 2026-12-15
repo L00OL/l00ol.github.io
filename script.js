@@ -937,6 +937,13 @@
     crt() {
       screenOn();
       return [];
+    },
+
+    reboot() {
+      write(msg('rebooting...'));
+      input.disabled = true;
+      setTimeout(() => window.location.reload(), 700);
+      return [];
     }
 
   };
