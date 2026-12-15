@@ -2500,7 +2500,7 @@
 
     stillAliveLyricsEl = document.createElement('div');
     stillAliveLyricsEl.className = 'still-alive-lyrics';
-    stillAliveLyricsEl.style.cssText = 'width:100%;white-space:pre;';
+    stillAliveLyricsEl.style.cssText = 'width:100%;white-space:pre;color:var(--accent);';
     stillAliveOverlay.appendChild(stillAliveLyricsEl);
 
     stillAliveRunning = true;
@@ -2514,12 +2514,11 @@
       const entry = STILL_ALIVE_LYRICS[line];
       if (!entry) { stop(); return; }
 
-      if (entry.clear) {
+      if (entry.clear && char === 0) {
         stillAliveLyricsEl.textContent = '';
-        char = 0;
       }
 
-      const text = entry.text || '';
+      const text = (entry.text || '').trimStart();
       if (char < text.length) {
         stillAliveLyricsEl.textContent += text[char];
         char++;
