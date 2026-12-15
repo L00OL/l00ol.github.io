@@ -413,6 +413,36 @@ body {
   opacity: 1;
 }
 
+/* still alive — split panel over the terminal */
+
+.still-alive-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: #000;
+  color: #d6d6d6;
+  font-family: inherit;
+  font-size: var(--font);
+  line-height: var(--row);
+  padding: 2vh 10vw;
+  overflow-y: auto;
+  user-select: text;
+}
+
+.still-alive-lyrics {
+  float: left;
+  width: 51ch;
+  white-space: pre;
+}
+
+.still-alive-art {
+  float: right;
+  width: 42ch;
+  white-space: pre;
+  font-size: 12px;
+  line-height: 1;
+}
+
 .dvd-logo {
   position: absolute;
   left: 0;

@@ -681,6 +681,7 @@
           helpLine('lol', '', "what's funny"),
           helpLine('bruh', '', 'i know'),
           helpLine('owo', '', 'no'),
+          helpLine('stillalive', '', 'still alive.'),
           '',
           '<span class="dim">window</span>',
           helpLine('break', '', 'shatter the window'),
@@ -1127,6 +1128,11 @@
 
     crt() {
       screenOn();
+      return [];
+    },
+
+    'stillalive'() {
+      stillAlive();
       return [];
     },
 
@@ -1700,6 +1706,902 @@
     frame = requestAnimationFrame(draw);
   }
 
+
+// still alive — ported from your ASCII_imanges.h and song.h
+
+  const STILL_ALIVE_NOTE_MS = {
+    note16_ms: 100,
+    note8_ms: 200,
+    note4_ms: 400,
+    note4dot_ms: 600,
+    note2_ms: 800,
+    note1_ms: 1600
+  };
+
+  const STILL_ALIVE_FREQ = {
+    0: 0,
+    A4: 440.00, Ad4: 466.16, B4: 493.88,
+    C5: 523.25, Cd5: 554.37, D5: 587.33, E5: 659.25,
+    F5: 698.46, Fd5: 739.99, G5: 783.99,
+    A5: 880.00, Ad5: 932.33, B5: 987.77,
+    C6: 1046.50, D6: 1174.66, E6: 1318.51, F6: 1396.91, G6: 1567.98, Fd6: 1479.98,
+    A6: 1760.00
+  };
+
+  const STILL_ALIVE_ART = {
+    APERTURE: [
+      "              .,-:;//;:=,               ",
+      "          . :H@@@MM@M#H/.,+%;,          ",
+      "       ,/X+ +M@@M@MM%=,-%HMMM@X/,       ",
+      "     -+@MM; $M@@MH+-,;XMMMM@MMMM@+-     ",
+      "    ;@M@@M- XM@X;. -+XXXXXHHH@M@M#@/.   ",
+      "  ,%MM@@MH ,@%=            .---=-=:=,.  ",
+      "  =@#@@@MX .,              -%HX$$%%%+;  ",
+      " =-./@M@M$                  .;@MMMM@MM: ",
+      " X@/ -$MM/                    .+MM@@@M$ ",
+      ",@M@H: :@:                    . =X#@@@@-",
+      ",@@@MMX, .                    /H- ;@M@M=",
+      ".H@@@@M@+,                    %MM+..%#$.",
+      " /MMMM@MMH/.                  XM@MH; =; ",
+      "  /%+%$XHH@$=              , .H@@@@MX,  ",
+      "   .=--------.           -%H.,@@@@@MX,  ",
+      "   .%MM@@@HHHXX$$$%+- .:$MMX =M@@MM%.   ",
+      "     =XMMM@MM@MM#H;,-+HMM@M+ /MMMX=     ",
+      "       =%@M@M#@$-.=$@MM@@@M; %M%=       ",
+      "         ,:+$+-,/H#MMMMMMM@= =,         ",
+      "               =++%%%%+/:=              "
+    ],
+    RADIATION: [
+      "             =+$HM####@H%;,             ",
+      "          /H###############M$,          ",
+      "          ,@################+           ",
+      "           .H##############+            ",
+      "             X############/             ",
+      "              $##########/              ",
+      "               %########/               ",
+      "                /X/;;+X/                ",
+      "                                        ",
+      "                 -XHHX-                 ",
+      "                ,######,                ",
+      "#############X  .M####M.  X#############",
+      "##############-   -//-   -##############",
+      "X##############%,      ,+##############X",
+      "-##############X        X##############-",
+      " %############%          %############% ",
+      "  %##########;            ;##########%  ",
+      "   ;#######M=              =M#######;   ",
+      "    .+M###@,                ,@###M+     ",
+      "       ;XH                    HX;       "
+    ],
+    ATOM: [
+      "                 =/;;/-                 ",
+      "                +:    //                ",
+      "               /;      /;               ",
+      "              -X        H.              ",
+      ".//;;;:;;-,   X=        :+   .-;:=;:;%.",
+      "M-       ,=;;;#:,      ,:#;;:=,       ,@",
+      ":%           :%.=/++++/=.$=           %=",
+      " ,%;         %/:+/;,,/++:+/         ;+. ",
+      "   ,+/.    ,;@+,        ,%H;,    ,/+,   ",
+      "      ;+;;/= @.  .H##X   -X :///+;      ",
+      "      ;+=;;;.@,  .XM@$.  =X.//;=%/.     ",
+      "   ,;:      :@%=        =$H:     .+%-   ",
+      " ,%=         %;-///==///-//         =%, ",
+      ";+           :%-;;;:;;;;-X-           +:",
+      "@-      .-;;;;M-        =M/;;;-.      -X",
+      " :;;::;;-.    %-        :+    ,-;;-;:== ",
+      "              ,X        H.              ",
+      "               ;/      %=               ",
+      "                //    +;                ",
+      "                  ////                  "
+    ],
+    HEART: [
+      "                          .,---.        ",
+      "                        ,/XM#MMMX;,     ",
+      "                      -%##########M%,   ",
+      "                     -@######%  $###@=  ",
+      "      .,--,         -H#######$   $###M: ",
+      "   ,;$M###MMX;     .;##########$;HM###X=",
+      ",/@###########H=      ;################+",
+      "-+#############M/,      %##############+",
+      "%M###############=      /##############:",
+      "H################      .M#############;.",
+      "@###############M      ,@###########M:. ",
+      "X################,      -$=X#######@:   ",
+      "/@##################%-     +######$-    ",
+      ".;##################X     .X#####+,     ",
+      " .;H################/     -X####+.      ",
+      "   ,;X##############,       .MM/        ",
+      "      ,:+$H@M#######M#$-    .$$=        ",
+      "           .,-=;+$@###X:    ;/=.        ",
+      "                  .,/X$;   .::,         ",
+      "                      .,    ..          "
+    ],
+    EXPLOSION: [
+      "            +                          ",
+      "             /M;                        ",
+      "              H#@:              ;,      ",
+      "              -###H-          -@/       ",
+      "               %####$.  -;  .%#X        ",
+      "                M#####+;#H :M#M.        ",
+      "..          .+/;%#############-         ",
+      " -/%H%+;-,    +##############/          ",
+      "    .:$M###MH$%+############X  ,--=;-   ",
+      "        -/H#####################H+=.    ",
+      "           .+#################X.        ",
+      "         =%M####################H;.     ",
+      "            /@###############+;;/%%;,   ",
+      "         -%###################$         ",
+      "       ;H######################M=       ",
+      "    ,%#####MH$%;+#####M###-/@####%      ",
+      "  :$H%+;=-      -####X.,H#   -+M##@-    ",
+      " .              ,###;    ;      =$##+   ",
+      "                .#H,               :XH, ",
+      "                 +                   .;-"
+    ],
+    FIRE: [
+      "                     -$-                ",
+      "                    .H##H,              ",
+      "                   +######+             ",
+      "                .+#########H.           ",
+      "              -$############@.          ",
+      "            =H###############@  -X:     ",
+      "          .$##################:  @#@-   ",
+      "     ,;  .M###################;  H###;  ",
+      "   ;@#:  @###################@  ,#####: ",
+      " -M###.  M#################@.  ;######H ",
+      " M####-  +###############$   =@#######X ",
+      " H####$   -M###########+   :#########M, ",
+      "  /####X-   =########%   :M########@/.  ",
+      "    ,;%H@X;   .$###X   :##MM@%+;:-      ",
+      "                 ..                     ",
+      "  -/;:-,.              ,,-==+M########H ",
+      " -##################@HX%%+%%$%%%+:,,    ",
+      "    .-/H%%%+%%$H@###############M@+=:/+:",
+      "/XHX%:#####MH%=    ,---:;;;;/&&XHM,:###$",
+      "$@#MX %+;-                           .  "
+    ],
+    CHECK: [
+      "                                     :X-",
+      "                                  :X### ",
+      "                                ;@####@ ",
+      "                              ;M######X ",
+      "                            -@########$ ",
+      "                          .$##########@ ",
+      "                         =M############-",
+      "                        +##############$",
+      "                      .H############$=. ",
+      "         ,/:         ,M##########M;.    ",
+      "      -+@###;       =##########M;       ",
+      "   =%M#######;     :#########M/         ",
+      "-$M###########;   :########/            ",
+      " ,;X###########; =#######$.             ",
+      "     ;H#########+######M=               ",
+      "       ,+#############+                 ",
+      "          /M########@-                  ",
+      "            ;M#####%                    ",
+      "              +####:                    ",
+      "               ,$M-                     "
+    ],
+    BLACKMESA: [
+      "           .-;+$XHHHHHHX$+;-.           ",
+      "        ,;X@@X%/;=----=:/%X@@X/,        ",
+      "      =$@@%=.              .=+H@X:      ",
+      "    -XMX:                      =XMX=    ",
+      "   /@@:                          =H@+   ",
+      "  %@X,                            .$@$  ",
+      " +@X.                               $@% ",
+      "-@@,                                .@@=",
+      "%@%                                  +@$",
+      "H@:                                  :@H",
+      "H@:         :HHHHHHHHHHHHHHHHHHX,    =@H",
+      "%@%         ;@M@@@@@@@@@@@@@@@@@H-   +@$",
+      "=@@,        :@@@@@@@@@@@@@@@@@@@@@= .@@:",
+      " +@X        :@@@@@@@@@@@@@@@M@@@@@@:%@% ",
+      "  $@$,      ;@@@@@@@@@@@@@@@@@M@@@@@@$. ",
+      "   +@@HHHHHHH@@@@@@@@@@@@@@@@@@@@@@@+   ",
+      "    =X@@@@@@@@@@@@@@@@@@@@@@@@@@@@X=    ",
+      "      :$@@@@@@@@@@@@@@@@@@@M@@@@$:      ",
+      "        ,;$@@@@@@@@@@@@@@@@@@X/-        ",
+      "           .-;+$XXHHHHHX$+;-.           "
+    ],
+    CAKE: [
+      "            ,:/+/-                      ",
+      "            /M/              .,-=;//;-  ",
+      "       .:/= ;MH/,    ,=/+%$XH@MM#@:     ",
+      "      -$##@+$###@H@MMM#######H:.    -/H#",
+      " .,H@H@ X######@ -H#####@+-     -+H###@X",
+      "  .,@##H;      +XM##M/,     =%@###@X;-  ",
+      "X%-  :M##########$.    .:%M###@%:       ",
+      "M##H,   +H@@@$/-.  ,;$M###@%,          -",
+      "M####M=,,---,.-%%H####M$:          ,+@##",
+      "@##################@/.         :%H##@$- ",
+      "M###############H,         ;HM##M$=     ",
+      "#################.    .=$M##M$=         ",
+      "################H..;XM##M$=          .:+",
+      "M###################@%=           =+@MH%",
+      "@#################M/.         =+H#X%=   ",
+      "=+M###############M,      ,/X#H+:,      ",
+      "  .;XM###########H=   ,/X#H+:;          ",
+      "     .=+HM#######M+/+HM@+=.             ",
+      "         ,:/%XM####H/.                  ",
+      "              ,.:=-.                    "
+    ],
+    GLADOS: [
+      "       #+ @      # #              M#@   ",
+      " .    .X  X.%##@;# #   +@#######X. @H%  ",
+      "   ,==.   ,######M+  -#####%M####M-    #",
+      "  :H##M%:=##+ .M##M,;#####/+#######% ,M#",
+      " .M########=  =@#@.=#####M=M#######=  X#",
+      " :@@MMM##M.  -##M.,#######M#######. =  M",
+      "             @##..###:.    .H####. @@ X,",
+      "   ############: ###,/####;  /##= @#. M ",
+      "           ,M## ;##,@#M;/M#M  @# X#% X# ",
+      ".%=   ######M## ##.M#:   ./#M ,M #M ,#$ ",
+      "##/         $## #+;#: #### ;#/ M M- @# :",
+      "#+ #M@MM###M-;M #:$#-##$H# .#X @ + $#. #",
+      "      ######/.: #%=# M#:MM./#.-#  @#: H#",
+      "+,.=   @###: /@ %#,@  ##@X #,-#@.##% .@#",
+      "#####+;/##/ @##  @#,+       /#M    . X, ",
+      "   ;###M#@ M###H .#M-     ,##M  ;@@; ###",
+      "   .M#M##H ;####X ,@#######M/ -M###$  -H",
+      "    .M###%  X####H  .@@MM@;  ;@#M@      ",
+      "      H#M    /@####/      ,++.  / ==-,  ",
+      "               ,=/:, .+X@MMH@#H  #####$="
+    ]
+  };
+
+  const STILL_ALIVE_LYRICS = [
+    { text: ' Forms FORM-29827281-12:\n', dur: 2 * STILL_ALIVE_NOTE_MS.note2_ms },
+    { text: 'Test Assessment Report\n\n', dur: STILL_ALIVE_NOTE_MS.note4_ms + STILL_ALIVE_NOTE_MS.note2_ms + STILL_ALIVE_NOTE_MS.note4_ms + STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: 'This was a triumph.\n', dur: 4 * STILL_ALIVE_NOTE_MS.note8_ms + STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note4_ms + STILL_ALIVE_NOTE_MS.note2_ms + STILL_ALIVE_NOTE_MS.note4_ms + STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: "I'm making a note here:\n", dur: 6 * STILL_ALIVE_NOTE_MS.note8_ms + STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: '"HUGE SUCCESS."\n', dur: STILL_ALIVE_NOTE_MS.note4_ms + 2 * STILL_ALIVE_NOTE_MS.note8_ms + STILL_ALIVE_NOTE_MS.note2_ms },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note4dot_ms },
+    { text: "It's hard to overstate\n", dur: 5 * STILL_ALIVE_NOTE_MS.note8_ms + 2 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'my satisfaction.\n', dur: 4 * STILL_ALIVE_NOTE_MS.note8_ms + STILL_ALIVE_NOTE_MS.note4_ms + 2 * STILL_ALIVE_NOTE_MS.note4dot_ms },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note1_ms },
+    { text: 'Aperture Science:\n', dur: 3 * STILL_ALIVE_NOTE_MS.note4_ms, image: 'APERTURE' },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note1_ms + STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: 'We do what we must\n', dur: 3 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'because we can.\n', dur: 3 * STILL_ALIVE_NOTE_MS.note4_ms + STILL_ALIVE_NOTE_MS.note2_ms },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note2_ms },
+    { text: 'For the good of all of us.\n', dur: 6 * STILL_ALIVE_NOTE_MS.note8_ms + 3 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'Except the ones who are dead.\n\n', dur: 8 * STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note2_ms },
+    { text: 'But there\'s no sense crying\n', dur: 4 * STILL_ALIVE_NOTE_MS.note8_ms + 2 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'Over every mistake.\n', dur: 2 * STILL_ALIVE_NOTE_MS.note8_ms + 2 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'You just keep on trying\n', dur: 4 * STILL_ALIVE_NOTE_MS.note8_ms + 2 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: "'Til you run out of cake.\n", dur: 4 * STILL_ALIVE_NOTE_MS.note8_ms + 2 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'And the science gets done.\n', dur: 7 * STILL_ALIVE_NOTE_MS.note8_ms, image: 'RADIATION' },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: 'And you make a neat gun\n', dur: 7 * STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: 'For the people who are\n', dur: 6 * STILL_ALIVE_NOTE_MS.note8_ms, image: 'APERTURE' },
+    { text: 'Still alive.\n', dur: 4 * STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: 'Forms FORM-55551-5:\n', dur: STILL_ALIVE_NOTE_MS.note1_ms, clear: true },
+    { text: 'Personal File Addendum:\n\n', dur: STILL_ALIVE_NOTE_MS.note1_ms },
+    { text: '', dur: 3 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: "I'm not even angry...\n", dur: 4 * STILL_ALIVE_NOTE_MS.note8_ms + STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: '', dur: 5 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: "I'm being so sincere right now.\n", dur: STILL_ALIVE_NOTE_MS.note2_ms + STILL_ALIVE_NOTE_MS.note1_ms },
+    { text: '', dur: 4 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'Even though you broke my heart,\n', dur: STILL_ALIVE_NOTE_MS.note1_ms + STILL_ALIVE_NOTE_MS.note2_ms, image: 'HEART' },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'And killed me.\n', dur: 2 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note4_ms + STILL_ALIVE_NOTE_MS.note2_ms + STILL_ALIVE_NOTE_MS.note4dot_ms },
+    { text: 'And tore me to pieces.\n', dur: 3 * STILL_ALIVE_NOTE_MS.note4_ms, image: 'EXPLOSION' },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note1_ms + STILL_ALIVE_NOTE_MS.note4dot_ms },
+    { text: 'And threw every piece ', dur: 2 * STILL_ALIVE_NOTE_MS.note8_ms + 2 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: ' into ', dur: STILL_ALIVE_NOTE_MS.note4dot_ms },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: ' a fire.\n', dur: STILL_ALIVE_NOTE_MS.note4dot_ms, image: 'FIRE' },
+    { text: '', dur: 3 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'As they burned it hurt because\n', dur: STILL_ALIVE_NOTE_MS.note1_ms + STILL_ALIVE_NOTE_MS.note2_ms },
+    { text: 'I felt so happy for you!\n', dur: STILL_ALIVE_NOTE_MS.note1_ms + STILL_ALIVE_NOTE_MS.note8_ms, image: 'CHECK' },
+    { text: 'Now, these points of data\n', dur: 4 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'Make a beautiful line.\n', dur: 4 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: "And we're out of beta.\n", dur: 4 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: "We're releasing on time!\n", dur: 4 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: "So I'm GLaD I got burned!\n", dur: 4 * STILL_ALIVE_NOTE_MS.note4_ms, image: 'EXPLOSION' },
+    { text: 'Think of all the things we learned!\n', dur: 4 * STILL_ALIVE_NOTE_MS.note4_ms, image: 'ATOM' },
+    { text: 'For the people who are\n', dur: 3 * STILL_ALIVE_NOTE_MS.note4_ms, image: 'APERTURE' },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'Still alive.\n', dur: 2 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'Forms FORM-55551-6:\n', dur: STILL_ALIVE_NOTE_MS.note1_ms, clear: true },
+    { text: 'Personal File Addendum Addendum:\n\n', dur: STILL_ALIVE_NOTE_MS.note1_ms },
+    { text: 'One last thing:\n\n', dur: STILL_ALIVE_NOTE_MS.note1_ms + STILL_ALIVE_NOTE_MS.note4dot_ms },
+    { text: 'Go ahead and leave me...\n', dur: 8 * STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note1_ms },
+    { text: "I think I'd prefer ", dur: 3 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: ' to stay ', dur: 3 * STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: ' inside...\n', dur: STILL_ALIVE_NOTE_MS.note2_ms },
+    { text: '', dur: 6 * STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: "Maybe you'll find someone else\n", dur: STILL_ALIVE_NOTE_MS.note1_ms + STILL_ALIVE_NOTE_MS.note2_ms + STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: 'To help you.\n', dur: 2 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: '', dur: 5 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'Maybe Black Mesa?\n', dur: 3 * STILL_ALIVE_NOTE_MS.note4_ms, image: 'BLACKMESA' },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note1_ms + STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'THAT WAS A JOKE. ', dur: 2 * STILL_ALIVE_NOTE_MS.note4_ms + STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: '', dur: 5 * STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: ' FAT CHANCE.\n', dur: STILL_ALIVE_NOTE_MS.note4_ms + STILL_ALIVE_NOTE_MS.note2_ms },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note2_ms },
+    { text: 'Anyway this cake is great!\n', dur: STILL_ALIVE_NOTE_MS.note1_ms + STILL_ALIVE_NOTE_MS.note2_ms + STILL_ALIVE_NOTE_MS.note8_ms, image: 'CAKE' },
+    { text: "It's so delicious and moist!\n", dur: STILL_ALIVE_NOTE_MS.note1_ms },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: 'Look at me: still talking\n', dur: STILL_ALIVE_NOTE_MS.note1_ms, image: 'GLADOS' },
+    { text: 'When there\'s science to do!\n', dur: STILL_ALIVE_NOTE_MS.note1_ms, image: 'RADIATION' },
+    { text: 'When I look out there,\n', dur: 3 * STILL_ALIVE_NOTE_MS.note4_ms, image: 'APERTURE' },
+    { text: "It makes me glad I'm not you.\n", dur: STILL_ALIVE_NOTE_MS.note1_ms },
+    { text: "I've experiments to run.\n", dur: STILL_ALIVE_NOTE_MS.note1_ms, image: 'ATOM' },
+    { text: 'There is research to be done.\n', dur: STILL_ALIVE_NOTE_MS.note1_ms, image: 'EXPLOSION' },
+    { text: 'On the people who are\n', dur: STILL_ALIVE_NOTE_MS.note1_ms, image: 'APERTURE' },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'Still alive.\n', dur: 2 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: '', dur: STILL_ALIVE_NOTE_MS.note2_ms },
+    { text: 'PS: ', dur: STILL_ALIVE_NOTE_MS.note4_ms, clear: true },
+    { text: ' And believe me I am\n', dur: 3 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'Still alive.\n', dur: 2 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'PPS: ', dur: 2 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: " I'm doing science and I'm\n", dur: STILL_ALIVE_NOTE_MS.note1_ms },
+    { text: 'Still alive.\n', dur: 2 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'PPPS: ', dur: 2 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: " I feel FANTASTIC and I'm\n", dur: STILL_ALIVE_NOTE_MS.note1_ms },
+    { text: 'Still alive.\n\n', dur: 2 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'FINAL THOUGHT:\n', dur: STILL_ALIVE_NOTE_MS.note2_ms + STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'While you\'re dying I\'ll be\n', dur: 3 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'Still alive.\n\n', dur: 2 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: 'FINAL THOUGHT PS:\n', dur: STILL_ALIVE_NOTE_MS.note2_ms },
+    { text: 'And when you\'re dead I will be\n', dur: STILL_ALIVE_NOTE_MS.note1_ms },
+    { text: 'Still alive\n\n', dur: 2 * STILL_ALIVE_NOTE_MS.note4_ms },
+    { text: '', dur: 5 * STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: 'Still alive\n\n', dur: 3 * STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: '', dur: 5 * STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: 'STILL ALIVE\n', dur: 3 * STILL_ALIVE_NOTE_MS.note8_ms },
+    { text: '', dur: 0 }
+  ];
+
+  const STILL_ALIVE_NOTES = [
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note4dot_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note4dot_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Cd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Cd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note4dot_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note4dot_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Cd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Cd5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.C5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Ad4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.C5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.C5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.C5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.C5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.C5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Ad4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.C5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Ad5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Ad5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.C5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note1_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note1_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note1_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note1_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.Cd5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note4dot_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.Cd5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note4dot_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note4dot_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.Cd5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note4dot_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: STILL_ALIVE_FREQ.B5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note4dot_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: STILL_ALIVE_FREQ.B5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.B5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.B5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D6, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E6, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.F6, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E6, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D6, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.C6, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.C6, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Ad4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.C5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.C5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.C5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.C5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Ad4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.C5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Ad5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Ad5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.C5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.F5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note1_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note1_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note1_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note4dot_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note4dot_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note4dot_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.Cd5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A4, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note4dot_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: STILL_ALIVE_FREQ.B5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note4dot_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: STILL_ALIVE_FREQ.B5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: STILL_ALIVE_FREQ.G5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.B5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.B5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.D5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.E5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd5, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note2_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G6, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A6, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A6, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.A6, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: 0, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.G6, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd6, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd6, d: STILL_ALIVE_NOTE_MS.note8_ms },
+    { f: STILL_ALIVE_FREQ.Fd6, d: STILL_ALIVE_NOTE_MS.note4_ms },
+    { f: 0, d: 2 * STILL_ALIVE_NOTE_MS.note1_ms }
+  ];
+
+  let stillAliveRunning = false;
+  let stillAliveAudio = null;
+  let stillAliveOverlay = null;
+  let stillAliveLyricsEl = null;
+  let stillAliveArtEl = null;
+
+  function stillAlive() {
+    if (stillAliveRunning || matrixRunning || snakeRunning || smashing || saverOn) return;
+
+    const reduce =
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const terminal = document.querySelector('.terminal');
+    stillAliveOverlay = document.createElement('div');
+    stillAliveOverlay.className = 'still-alive-screen';
+    terminal.insertBefore(stillAliveOverlay, terminal.firstChild);
+
+    stillAliveLyricsEl = document.createElement('div');
+    stillAliveLyricsEl.className = 'still-alive-lyrics';
+    stillAliveLyricsEl.style.cssText = 'float:left;width:51ch;white-space:pre;';
+    stillAliveArtEl = document.createElement('div');
+    stillAliveArtEl.className = 'still-alive-art';
+    stillAliveArtEl.style.cssText = 'float:right;width:42ch;white-space:pre;font-size:12px;line-height:1;';
+    stillAliveOverlay.appendChild(stillAliveLyricsEl);
+    stillAliveOverlay.appendChild(stillAliveArtEl);
+
+    stillAliveRunning = true;
+    input.disabled = true;
+    input.blur();
+
+    let line = 0;
+    const printNext = () => {
+      if (!stillAliveRunning) return;
+      const entry = STILL_ALIVE_LYRICS[line];
+      if (!entry) { stop(); return; }
+
+      if (entry.clear) stillAliveLyricsEl.textContent = '';
+      if (entry.image) {
+        const art = STILL_ALIVE_ART[entry.image];
+        if (art) stillAliveArtEl.textContent = art.join('\n');
+      }
+      if (entry.text) stillAliveLyricsEl.textContent += entry.text;
+
+      line++;
+      if (entry.dur > 0) setTimeout(printNext, entry.dur);
+      else printNext();
+    };
+
+    printNext();
+
+    if (!reduce) playStillAliveMusic();
+
+    function stop() {
+      if (!stillAliveRunning) return;
+      stillAliveRunning = false;
+      if (stillAliveAudio) {
+        try { stillAliveAudio.close(); } catch {}
+        stillAliveAudio = null;
+      }
+      if (stillAliveOverlay) {
+        stillAliveOverlay.remove();
+        stillAliveOverlay = null;
+        stillAliveLyricsEl = null;
+        stillAliveArtEl = null;
+      }
+      input.disabled = false;
+      setTimeout(() => input.focus(), 0);
+      window.removeEventListener('keydown', onStopKey);
+      window.removeEventListener('pointerdown', onStopPointer);
+    }
+
+    const onStopKey = (event) => {
+      if (event.key === 'Escape' || (event.ctrlKey && event.key === 'c')) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      stop();
+    };
+
+    const onStopPointer = (event) => {
+      stop();
+    };
+
+    window.addEventListener('keydown', onStopKey, true);
+    window.addEventListener('pointerdown', onStopPointer, true);
+  }
+
+  function playStillAliveMusic() {
+    let audio;
+    try {
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+    } catch {
+      return;
+    }
+    stillAliveAudio = audio;
+
+    const start = audio.currentTime;
+    let t = 0;
+
+    for (const note of STILL_ALIVE_NOTES) {
+      if (!stillAliveRunning) break;
+      const when = start + t / 1000;
+      if (note.f > 0) {
+        try {
+          const osc = audio.createOscillator();
+          const gain = audio.createGain();
+          osc.type = 'square';
+          osc.frequency.value = note.f;
+          gain.gain.setValueAtTime(0.12, when);
+          gain.gain.exponentialRampToValueAtTime(0.001, when + note.d / 1000 * 0.85);
+          osc.connect(gain);
+          gain.connect(audio.destination);
+          osc.start(when);
+          osc.stop(when + note.d / 1000 * 0.85);
+        } catch {}
+      }
+      t += note.d;
+    }
+  }
+
 // snake
 
   function snakeGame() {
@@ -2098,7 +3000,7 @@
   }
 
   function startScreensaver() {
-    if (saverOn || snakeRunning || matrixRunning || smashing || busy) return false;
+    if (saverOn || snakeRunning || matrixRunning || smashing || busy || stillAliveRunning) return false;
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
