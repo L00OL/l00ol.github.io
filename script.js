@@ -91,7 +91,26 @@
             '\n' +
             'you found the vault.\n' +
             'there is no prize, only the satisfaction\n' +
-            'of typing ls -a like a real one.\n'
+            'of typing ls -a like a real one.\n',
+
+          'entry17.txt':
+            'ENTRY NUMBER SEVENTEEN\n' +
+            '\n' +
+            'DARK DARKER YET DARKER\n' +
+            '\n' +
+            'THE DARKNESS KEEPS GROWING\n' +
+            '\n' +
+            'THE SHADOWS CUTTING DEEPER\n' +
+            '\n' +
+            'PHOTON READINGS NEGATIVE\n' +
+            '\n' +
+            'THIS NEXT EXPERIMENT SEEMS\n' +
+            '\n' +
+            'VERY\n' +
+            '\n' +
+            'VERY\n' +
+            '\n' +
+            'INTERESTING\n'
         },
 
         '.bash_history':
