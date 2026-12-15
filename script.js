@@ -2616,6 +2616,11 @@
       : 'width:100%;white-space:pre;color:var(--fg);';
     stillAliveOverlay.appendChild(stillAliveLyricsEl);
 
+    const endingEl = document.createElement('div');
+    endingEl.className = 'still-alive-ending';
+    stillAliveOverlay.appendChild(endingEl);
+    const ENDING_TEXT = 'subject: lol\nstatus: still alive.';
+
     stillAliveRunning = true;
     input.disabled = true;
     input.blur();
@@ -2651,6 +2656,8 @@
     let text = '';
     let dur = 0;
     let shown = 0;
+    let endingStart = -1;
+    let endingShown = 0;
 
     // text waits out the output latency so it lands when the sound does
     const nowMs = () =>
@@ -2704,11 +2711,29 @@
       }
 
       if (idx >= STILL_ALIVE_LYRICS.length) {
-        if (now < endAtMs) {
-          raf = requestAnimationFrame(tick);
+        // final chord done: tube dies, black screen, status report types itself
+        if (endingStart < 0) {
+          if (now < endAtMs) {
+            raf = requestAnimationFrame(tick);
+            return;
+          }
+          endingStart = now;
+          stillAliveOverlay.classList.add('ending');
+          endingEl.classList.add('show');
+        }
+        const t = now - endingStart;
+        if (t >= 650) {
+          const due = Math.min(ENDING_TEXT.length, Math.floor((t - 650) / 40) + 1);
+          if (due > endingShown) {
+            endingEl.textContent = ENDING_TEXT.slice(0, due);
+            endingShown = due;
+          }
+        }
+        if (t >= 3200) {
+          stop(true);
           return;
         }
-        stop();
+        raf = requestAnimationFrame(tick);
         return;
       }
       raf = requestAnimationFrame(tick);
@@ -2790,7 +2815,7 @@
       startEverything();
     }
 
-    function stop() {
+    function stop(natural = false) {
       if (!stillAliveRunning) return;
       stillAliveRunning = false;
       cancelAnimationFrame(raf);
@@ -2810,6 +2835,7 @@
       }
       terminal.classList.remove('stillalive');
       input.disabled = false;
+      if (natural) write('<span class="dim">subject lol: still alive.</span>');
       setTimeout(() => input.focus(), 0);
       window.removeEventListener('keydown', onStopKey, true);
       terminal.removeEventListener('pointerdown', onStopPointer, true);

@@ -448,6 +448,46 @@ body {
   white-space: pre;
 }
 
+/* end of song: lyrics/art flicker out like a dying tube, then a status report */
+.still-alive-ending {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: pre;
+  color: var(--fg);
+  opacity: 0;
+  transition: opacity 0.25s ease 0.45s;
+  pointer-events: none;
+}
+
+.still-alive-ending.show {
+  opacity: 1;
+}
+
+.still-alive-screen.ending .still-alive-lyrics,
+.still-alive-screen.ending .still-alive-art {
+  animation: sa-end-flicker 0.55s steps(2) forwards;
+}
+
+@keyframes sa-end-flicker {
+  0% { opacity: 1; }
+  25% { opacity: 0.15; }
+  45% { opacity: 1; transform: translateX(2px); }
+  65% { opacity: 0.1; }
+  100% { opacity: 0; transform: scaleY(0.04); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .still-alive-screen.ending .still-alive-lyrics,
+  .still-alive-screen.ending .still-alive-art {
+    animation: none;
+    opacity: 0;
+  }
+}
+
 .dvd-logo {
   position: absolute;
   left: 0;
