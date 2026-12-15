@@ -7,7 +7,7 @@
   const fade = document.getElementById('fade');
 
   const HOME = '/home/lol';
-  const ROW_HEIGHT = 14;
+  const ROW_HEIGHT = 16.8;
   const MAX_BUFFER = 4000;
   const START = Date.now();
 
@@ -452,7 +452,16 @@
       screen.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
 
     maxChars = Math.max(20, Math.floor(innerWidth / charWidth));
-    rowHeight = parseFloat(style.lineHeight) || ROW_HEIGHT;
+    rowHeight = parseFloat(style.lineHeight);
+    if (!rowHeight) {
+      // line-height: normal stays a keyword in some browsers; measure the font's own spacing
+      const probe = document.createElement('div');
+      probe.textContent = 'x';
+      screen.appendChild(probe);
+      rowHeight = probe.getBoundingClientRect().height;
+      probe.remove();
+    }
+    rowHeight = rowHeight || ROW_HEIGHT;
     screenHeight = innerHeight;
     maxRows = Math.max(3, Math.floor(innerHeight / rowHeight));
 
@@ -2596,8 +2605,8 @@
     stillAliveArtEl = document.createElement('div');
     stillAliveArtEl.className = 'still-alive-art';
     stillAliveArtEl.style.cssText = wide
-      ? 'position:absolute;top:1vh;right:2vw;width:42ch;white-space:pre;font-size:var(--font);line-height:1;color:var(--accent);pointer-events:none;'
-      : 'width:fit-content;margin:0 auto 1vh;white-space:pre;font-size:min(var(--font),2.55vw);line-height:1;color:var(--accent);pointer-events:none;';
+      ? 'position:absolute;top:1vh;right:2vw;width:42ch;white-space:pre;font-size:var(--font);line-height:normal;color:var(--accent);pointer-events:none;'
+      : 'width:fit-content;margin:0 auto 1vh;white-space:pre;font-size:min(var(--font),2.55vw);line-height:normal;color:var(--accent);pointer-events:none;';
     stillAliveOverlay.appendChild(stillAliveArtEl);
 
     stillAliveLyricsEl = document.createElement('div');

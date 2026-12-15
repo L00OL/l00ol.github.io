@@ -6,7 +6,6 @@
   --line: #1c1c1c;
   --accent: #6366f1;
   --font: 14px;
-  --row: var(--font);
 }
 
 * {
@@ -123,7 +122,8 @@ body {
   overflow: hidden;
   padding: 14px 18px 4px;
   font-size: var(--font);
-  line-height: var(--row);
+  /* real terminal cell height: the font's own line spacing */
+  line-height: normal;
   touch-action: none;
 }
 
@@ -131,7 +131,7 @@ body {
   position: absolute;
   top: 34px;
   right: 0;
-  bottom: var(--row);
+  bottom: 1lh;
   left: 0;
   z-index: 5;
   display: block;
@@ -163,7 +163,7 @@ body {
 }
 
 .row {
-  min-height: var(--row);
+  min-height: 1lh;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: text;
@@ -437,7 +437,7 @@ body {
   color: #d6d6d6;
   font-family: inherit;
   font-size: var(--font);
-  line-height: 1;
+  line-height: normal;
   padding: 1vh 2vw;
   overflow-y: auto;
   user-select: text;
@@ -550,7 +550,7 @@ html.caps-lock {
   #print-art {
     display: block !important;
     font-size: 16px;
-    line-height: 1;
+    line-height: normal;
     white-space: pre;
     color: var(--accent);
     margin-top: 10vh;
