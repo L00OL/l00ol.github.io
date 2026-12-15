@@ -2347,6 +2347,12 @@
     new ResizeObserver(() => measure()).observe(screen);
   }
 
+  // desktop only: mobile browsers report outer/inner sizes unreliably
+  const mobileDevice =
+    (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+    window.innerWidth <= 700 ||
+    /Android|iPhone|iPad|iPod|Mobile|IEMobile|Opera Mini/i.test(navigator.userAgent);
+
   let devtoolsOpen = false;
   let devtoolsBase = null;
   let devtoolsToast = null;
@@ -2379,6 +2385,7 @@
     }
   };
   const devtoolsCheck = () => {
+    if (mobileDevice) return;
     const w = window.outerWidth - window.innerWidth;
     const h = window.outerHeight - window.innerHeight;
     if (devtoolsBase === null) {
