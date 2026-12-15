@@ -226,17 +226,50 @@
             'dummy projects removed.\n' +
             'readmes rewritten.\n' +
             'setup.md added.\n',
-          '2026-12-14.md':
-            '14 dec 2026\n' +
+          'konami-code.md':
+            'The Konami Code (Japanese: コナミコマンド, Konami\n' +
+            'Komando, "Konami command"), also commonly referred to as\n' +
+            'the Contra Code and sometimes the 30 Lives Code, is a cheat\n' +
+            'code that appears in many video games developed by Konami,\n' +
+            'as well as some non-Konami games.\n' +
             '\n' +
-            'read an old article about konami codes.\n' +
-            'up, up, down, down, left, right, left, right, b, a.\n' +
-            'https://en.wikipedia.org/wiki/Konami_Code\n' +
+            'The code has also found a place in popular culture as a\n' +
+            'reference to the third generation of video game consoles,\n' +
+            'and is present as an Easter egg on a number of websites.\n' +
             '\n' +
-            'apparently webmasters used to hide that in their pages\n' +
-            'and see if anyone pressed it.\n' +
+            'Sequence\n' +
             '\n' +
-            'no games from 1988 in here, but the keyboard works anyway.\n'
+            'In the original code, the player presses the following\n' +
+            'sequence of buttons on the game controller to enable a\n' +
+            'cheat or other effects: ↑↑↓↓←→←→BA; sometimes Start\n' +
+            'and/or Select is added to the sequence.\n' +
+            '\n' +
+            'History\n' +
+            '\n' +
+            'The Konami Code was first used in Gradius (1986) and was\n' +
+            'popularized among North American players in the NES\n' +
+            'version of Contra, where it granted 30 lives. It was\n' +
+            'created by Kazuhisa Hashimoto, who was porting the 1985\n' +
+            'arcade game Gradius to the NES and found it too difficult\n' +
+            'during testing, so he added a cheat granting a full set\n' +
+            'of power-ups. The code was meant to be removed before\n' +
+            'publishing, but it was overlooked, and the developers\n' +
+            'left it in rather than risk new bugs. The sequence was\n' +
+            'easy enough to remember for testers and hard enough to\n' +
+            'enter accidentally during gameplay.\n' +
+            '\n' +
+            'Outside video games\n' +
+            '\n' +
+            'The code has been hidden in websites and programs too:\n' +
+            'advanced settings in old Opera versions, a reset gesture\n' +
+            'on some Netflix devices, a secret Snake game on Discord\n' +
+            '404 pages, and at one point a lens flare on Facebook\n' +
+            'whenever the visitor scrolled or clicked.\n' +
+            '\n' +
+            'some websites still listen for it. this one has a keyboard:\n' +
+            '↑ ↑ ↓ ↓ ← → ← → B A\n' +
+            '\n' +
+            'source: https://en.wikipedia.org/wiki/Konami_Code (CC BY-SA)\n'
         }
       }
     },
