@@ -447,11 +447,25 @@
       if (!ctx || typeof ctx.measureText !== 'function') return;
 
       const style = getComputedStyle(screen);
-      ctx.font = `${style.fontWeight || '400'} 200px ${style.fontFamily}`;
+      // an invalid font string is silently ignored by canvas, so try a few
+      // forms until one sticks (200px in the read-back means it parsed)
+      const family = style.fontFamily;
+      for (const font of [
+        `${style.fontWeight || '400'} 200px ${family}`,
+        `200px ${family}`,
+        `200px ${family.replace(/ui-monospace,\s*/, '')}`,
+        '200px monospace',
+      ]) {
+        ctx.font = font;
+        if (typeof ctx.font === 'string' && ctx.font.includes('200px')) break;
+      }
 
+      // printable ASCII + the full box/block/geometric ranges + common symbols,
+      // so no glyph the terminal prints can be taller than what we measured
       const glyphs =
         Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('') +
-        '═║╦╔╗╚╝╩╠╣│─└├┐┘┌█▓▒░•×≥≤←→↑↓';
+        Array.from({ length: 256 }, (_, i) => String.fromCharCode(0x2500 + i)).join('') +
+        '—–‘’“”…•·×÷≥≤≠←→↑↓✓★●○';
       let maxAscent = 0;
       let maxDescent = 0;
       for (const ch of glyphs) {
