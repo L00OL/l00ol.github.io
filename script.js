@@ -2537,60 +2537,17 @@
       off += entry.dur > 0 ? entry.dur : 400;
     }
 
-    const t0 = performance.now();
-
-    // schedule every line independently — each gets its own span and typing chain
-    for (let i = 0; i < STILL_ALIVE_LYRICS.length; i++) {
-      const delayMs = Math.max(0, lineStarts[i]);
-      setTimeout((function (idx) {
-        return () => {
-          if (!stillAliveRunning) return;
-          const entry = STILL_ALIVE_LYRICS[idx];
-          if (!entry) { stop(); return; }
-
-          if (entry.clear) {
-            stillAliveLyricsEl.textContent = '';
-            if (stillAliveArtEl) stillAliveArtEl.textContent = '';
-          }
-
-          if (entry.image && stillAliveArtEl) {
-            const art = STILL_ALIVE_ART[entry.image];
-            if (art) stillAliveArtEl.textContent = art.join('\n');
-          }
-
-          const text = (entry.text || '').trimStart();
-          const span = document.createElement('span');
-          if (entry.color) span.style.color = entry.color;
-          stillAliveLyricsEl.appendChild(span);
-
-          const totalChars = text.length;
-          const budget = entry.dur > 0 ? entry.dur : 400;
-          const charDelay = Math.max(20, Math.floor(budget / Math.max(1, totalChars)));
-
-          let char = 0;
-          const typeNext = () => {
-            if (!stillAliveRunning) return;
-            if (char < totalChars) {
-              span.textContent += text[char];
-              char++;
-              setTimeout(typeNext, charDelay);
-            } else {
-              if (entry.text && !text.endsWith('\n')) span.textContent += '\n';
-            }
-          };
-          typeNext();
-        };
-      })(i), delayMs);
-    }
-
-    // Music: schedule from audio.currentTime ("now" in audio clock)
     const startEverything = () => {
+      // Single anchor captured once — both music and text derive from it
+      const audioNow = stillAliveAudio ? stillAliveAudio.currentTime : 0;
+      const wallNow = performance.now();
+
+      // Music: schedule from audio clock "now"
       if (stillAliveAudio && !reduce) {
-        const now = stillAliveAudio.currentTime;
         let t = 0;
         for (const note of STILL_ALIVE_NOTES) {
           if (!stillAliveRunning) break;
-          const when = now + t / 1000;
+          const when = audioNow + t / 1000;
           if (note.f > 0) {
             try {
               const osc = audio.createOscillator();
@@ -2606,6 +2563,51 @@
           }
           t += note.d;
         }
+      }
+
+      // Text: schedule from wall clock "now" — same rate as audio clock,
+      // so lineStarts[i] ms after wallNow == audioNow + lineStarts[i]/1000
+      for (let i = 0; i < STILL_ALIVE_LYRICS.length; i++) {
+        const delayMs = Math.max(0, lineStarts[i] - (performance.now() - wallNow));
+        setTimeout((function (idx) {
+          return () => {
+            if (!stillAliveRunning) return;
+            const entry = STILL_ALIVE_LYRICS[idx];
+            if (!entry) { stop(); return; }
+
+            if (entry.clear) {
+              stillAliveLyricsEl.textContent = '';
+              if (stillAliveArtEl) stillAliveArtEl.textContent = '';
+            }
+
+            if (entry.image && stillAliveArtEl) {
+              const art = STILL_ALIVE_ART[entry.image];
+              if (art) stillAliveArtEl.textContent = art.join('\n');
+            }
+
+            const text = (entry.text || '').trimStart();
+            const span = document.createElement('span');
+            if (entry.color) span.style.color = entry.color;
+            stillAliveLyricsEl.appendChild(span);
+
+            const totalChars = text.length;
+            const budget = entry.dur > 0 ? entry.dur : 400;
+            const charDelay = Math.max(20, Math.floor(budget / Math.max(1, totalChars)));
+
+            let char = 0;
+            const typeNext = () => {
+              if (!stillAliveRunning) return;
+              if (char < totalChars) {
+                span.textContent += text[char];
+                char++;
+                setTimeout(typeNext, charDelay);
+              } else {
+                if (entry.text && !text.endsWith('\n')) span.textContent += '\n';
+              }
+            };
+            typeNext();
+          };
+        })(i), delayMs);
       }
     };
 
