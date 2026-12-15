@@ -2527,11 +2527,6 @@
     input.disabled = true;
     input.blur();
 
-    let line = 0;
-    let char = 0;
-    let curSpan = null;
-    let audioT0 = null;
-
     // pre-compute absolute start offset (ms) for each line from t0
     const lineStarts = [];
     let off = 0;
@@ -2540,50 +2535,54 @@
       off += entry.dur > 0 ? entry.dur : 400;
     }
 
-    const printLine = (lineIdx) => {
-      if (!stillAliveRunning) return;
-      const entry = STILL_ALIVE_LYRICS[lineIdx];
-      if (!entry) { stop(); return; }
+    const t0 = performance.now();
 
-      if (entry.clear) {
-        stillAliveLyricsEl.textContent = '';
-        curSpan = null;
-        if (stillAliveArtEl) stillAliveArtEl.textContent = '';
-      }
+    // schedule every line independently — each gets its own span and typing chain
+    for (let i = 0; i < STILL_ALIVE_LYRICS.length; i++) {
+      const delayMs = Math.max(0, lineStarts[i]);
+      setTimeout((function (idx) {
+        return () => {
+          if (!stillAliveRunning) return;
+          const entry = STILL_ALIVE_LYRICS[idx];
+          if (!entry) { stop(); return; }
 
-      if (entry.image && stillAliveArtEl) {
-        const art = STILL_ALIVE_ART[entry.image];
-        if (art) stillAliveArtEl.textContent = art.join('\n');
-      }
+          if (entry.clear) {
+            stillAliveLyricsEl.textContent = '';
+            if (stillAliveArtEl) stillAliveArtEl.textContent = '';
+          }
 
-      const text = (entry.text || '').trimStart();
-      if (!curSpan) {
-        curSpan = document.createElement('span');
-        if (entry.color) curSpan.style.color = entry.color;
-        stillAliveLyricsEl.appendChild(curSpan);
-      }
+          if (entry.image && stillAliveArtEl) {
+            const art = STILL_ALIVE_ART[entry.image];
+            if (art) stillAliveArtEl.textContent = art.join('\n');
+          }
 
-      const totalChars = text.length;
-      const budget = entry.dur > 0 ? entry.dur : 400;
-      const charDelay = Math.max(20, Math.floor(budget / Math.max(1, totalChars)));
+          const text = (entry.text || '').trimStart();
+          const span = document.createElement('span');
+          if (entry.color) span.style.color = entry.color;
+          stillAliveLyricsEl.appendChild(span);
 
-      const typeNextChar = () => {
-        if (!stillAliveRunning) return;
-        if (char < totalChars) {
-          curSpan.textContent += text[char];
-          char++;
-          setTimeout(typeNextChar, charDelay);
-        } else {
-          if (entry.text && !text.endsWith('\n')) curSpan.textContent += '\n';
-          char = 0;
-          curSpan = null;
-        }
-      };
-      typeNextChar();
-    };
+          const totalChars = text.length;
+          const budget = entry.dur > 0 ? entry.dur : 400;
+          const charDelay = Math.max(20, Math.floor(budget / Math.max(1, totalChars)));
 
+          let char = 0;
+          const typeNext = () => {
+            if (!stillAliveRunning) return;
+            if (char < totalChars) {
+              span.textContent += text[char];
+              char++;
+              setTimeout(typeNext, charDelay);
+            } else {
+              if (entry.text && !text.endsWith('\n')) span.textContent += '\n';
+            }
+          };
+          typeNext();
+        };
+      })(i), delayMs);
+    }
+
+    // Music: schedule from audio.currentTime ("now" in audio clock)
     const startEverything = () => {
-      // Music: schedule from audio.currentTime ("now" in audio clock)
       if (stillAliveAudio && !reduce) {
         const now = stillAliveAudio.currentTime;
         let t = 0;
@@ -2605,14 +2604,6 @@
           }
           t += note.d;
         }
-      }
-
-      // Text: schedule from wall clock "now" using setTimeout
-      const wallT0 = performance.now();
-      for (let i = 0; i < STILL_ALIVE_LYRICS.length; i++) {
-        if (!stillAliveRunning) break;
-        const delayMs = Math.max(0, lineStarts[i] - (performance.now() - wallT0));
-        setTimeout(() => { printLine(i); }, delayMs);
       }
     };
 
