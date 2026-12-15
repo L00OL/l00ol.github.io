@@ -2493,7 +2493,7 @@
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const wide = window.innerWidth >= 701;
+    const wide = window.innerWidth >= 550;
 
     let audio;
     try {
