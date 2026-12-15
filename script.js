@@ -2550,7 +2550,7 @@
       input.disabled = false;
       setTimeout(() => input.focus(), 0);
       window.removeEventListener('keydown', onStopKey);
-      window.removeEventListener('pointerdown', onStopPointer);
+      terminal.removeEventListener('pointerdown', onStopPointer);
     }
 
     const onStopKey = (event) => {
@@ -2566,7 +2566,7 @@
     };
 
     window.addEventListener('keydown', onStopKey, true);
-    window.addEventListener('pointerdown', onStopPointer, true);
+    terminal.addEventListener('pointerdown', onStopPointer, true);
   }
 
   function playStillAliveMusic() {
