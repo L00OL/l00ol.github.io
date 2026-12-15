@@ -2585,7 +2585,11 @@
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const wide = window.innerWidth >= 550;
+    // no ASCII images on mobile at all: lyrics only, full width
+    const onMobile =
+      window.innerWidth < 700 ||
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const wide = !onMobile && window.innerWidth >= 550;
 
     // recording tempo differs from sheet tempo, stretch lyrics to match
     const SONG_SCALE = 0.9968;
@@ -2605,13 +2609,16 @@
     stillAliveOverlay.className = 'still-alive-screen';
     terminal.insertBefore(stillAliveOverlay, terminal.firstChild);
 
-    // art always exists: right panel when wide, stacked on top when narrow
-    stillAliveArtEl = document.createElement('div');
-    stillAliveArtEl.className = 'still-alive-art';
-    stillAliveArtEl.style.cssText = wide
-      ? 'position:absolute;top:1vh;right:2vw;width:42ch;white-space:pre;font-size:var(--font);line-height:normal;color:var(--accent);pointer-events:none;'
-      : 'width:fit-content;margin:0 auto 1vh;white-space:pre;font-size:min(var(--font),2.55vw);line-height:normal;color:var(--accent);pointer-events:none;';
-    stillAliveOverlay.appendChild(stillAliveArtEl);
+    // art is a desktop-only right panel; on mobile it never renders
+    stillAliveArtEl = null;
+    if (!onMobile) {
+      stillAliveArtEl = document.createElement('div');
+      stillAliveArtEl.className = 'still-alive-art';
+      stillAliveArtEl.style.cssText = wide
+        ? 'position:absolute;top:1vh;right:2vw;width:42ch;white-space:pre;font-size:var(--font);line-height:normal;color:var(--accent);pointer-events:none;'
+        : 'width:fit-content;margin:0 auto 1vh;white-space:pre;font-size:min(var(--font),2.55vw);line-height:normal;color:var(--accent);pointer-events:none;';
+      stillAliveOverlay.appendChild(stillAliveArtEl);
+    }
 
     stillAliveLyricsEl = document.createElement('div');
     stillAliveLyricsEl.className = 'still-alive-lyrics';
@@ -2678,9 +2685,9 @@
           if (starts[idx] > now) break;
           if (entry.clear) {
             stillAliveLyricsEl.textContent = '';
-            stillAliveArtEl.textContent = '';
+            if (stillAliveArtEl) stillAliveArtEl.textContent = '';
           }
-          if (entry.image) {
+          if (entry.image && stillAliveArtEl) {
             const art = STILL_ALIVE_ART[entry.image];
             if (art) stillAliveArtEl.textContent = art.join('\n');
           }
