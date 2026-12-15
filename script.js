@@ -2656,8 +2656,12 @@
 
     const ctx = canvas.getContext('2d');
     const dpr = window.devicePixelRatio || 1;
+    const style = getComputedStyle(terminalEl);
+    const fontSize = parseFloat(style.fontSize) || 14;
+    const titlebarH = 34;
+    const bottomH = rowHeight;
     const width = terminalEl.clientWidth;
-    const height = terminalEl.clientHeight;
+    const height = terminalEl.clientHeight - titlebarH - bottomH;
 
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
@@ -2665,8 +2669,6 @@
     canvas.style.height = `${height}px`;
     ctx.scale(dpr, dpr);
 
-    const style = getComputedStyle(terminalEl);
-    const fontSize = parseFloat(style.fontSize) || 14;
     const snakeCellW = charWidth * 1.6; // room for glyph + space
     const cellH = rowHeight;
     const cols = Math.max(6, Math.floor(width / snakeCellW));
