@@ -3456,7 +3456,7 @@
       if (cell.bg) style += `background:${cell.bg};`;
       if (cell.color) style += `color:${cell.color};`;
       if (cell.weight) style += 'font-weight:700;';
-      if (cell.ghost) style += `box-shadow:inset 0 0 0 2px ${cell.color};`;
+      if (cell.block) style += 'box-shadow:inset 0 2px 0 rgba(255,255,255,0.18),inset 0 0 0 1px rgba(0,0,0,0.6);';
       const attr = style ? ` style="${style}"` : '';
       return `<span class="${cell.cls}"${attr}>${cell.text}</span>`;
     }
@@ -3491,7 +3491,7 @@
         let len = 0;
         for (let x = 0; x < BASE[nextType][y].length; x++) {
           if (BASE[nextType][y][x]) {
-            html += `<span style="background:${COLORS[nextType]}">  </span>`;
+            html += `<span style="background:${COLORS[nextType]};box-shadow:inset 0 2px 0 rgba(255,255,255,0.18),inset 0 0 0 1px rgba(0,0,0,0.6)">  </span>`;
           } else {
             html += '  ';
           }
@@ -3508,7 +3508,7 @@
         Array.from({ length: COLS }, (_, x) => {
           const type = board[vy + VIS][x];
           return type
-            ? { text: '  ', cls: 'tk-c', bg: COLORS[type] }
+            ? { text: '  ', cls: 'tk-c', bg: COLORS[type], block: true }
             : { text: '  ', cls: 'tk-e', bg: (x + vy) % 2 === 0 ? 'rgba(99, 102, 241, 0.09)' : null };
         }));
 
@@ -3519,8 +3519,8 @@
             const vy = py + y - VIS;
             if (vy < 0 || vy >= visRows) continue;
             grid[vy][px + x] = ghost
-              ? { text: '  ', cls: 'tk-c', bg: `${COLORS[type]}14`, color: `${COLORS[type]}66`, ghost: true }
-              : { text: '  ', cls: 'tk-c', bg: COLORS[type] };
+              ? { text: '  ', cls: 'tk-c', bg: `${COLORS[type]}59`, block: true }
+              : { text: '  ', cls: 'tk-c', bg: COLORS[type], block: true };
           }
         }
       };
