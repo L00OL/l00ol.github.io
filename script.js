@@ -7,7 +7,7 @@
   const fade = document.getElementById('fade');
 
   const HOME = '/home/lol';
-  const ROW_HEIGHT = 18.2;
+  const ROW_HEIGHT = 14;
   const MAX_BUFFER = 4000;
   const START = Date.now();
 
@@ -433,60 +433,6 @@
   let snakeRunning = false;
   let konami = [];
 
-  // row height from the font's actual glyph extents, not a guessed em factor:
-  // adjacent lines collide only if the lowest glyph above + the highest glyph
-  // below exceeds the baseline spacing, so measure both over the glyphs we use
-  let rowRatio = 1.3;
-  let rowRatioMeasured = false;
-
-  function measureRowRatio() {
-    try {
-      const ctx =
-        measureRowRatio.ctx ||
-        (measureRowRatio.ctx = document.createElement('canvas').getContext('2d'));
-      if (!ctx || typeof ctx.measureText !== 'function') return;
-
-      const style = getComputedStyle(screen);
-      // an invalid font string is silently ignored by canvas, so try a few
-      // forms until one sticks (200px in the read-back means it parsed)
-      const family = style.fontFamily;
-      for (const font of [
-        `${style.fontWeight || '400'} 200px ${family}`,
-        `200px ${family}`,
-        `200px ${family.replace(/ui-monospace,\s*/, '')}`,
-        '200px monospace',
-      ]) {
-        ctx.font = font;
-        if (typeof ctx.font === 'string' && ctx.font.includes('200px')) break;
-      }
-
-      // printable ASCII + the full box/block/geometric ranges + common symbols,
-      // so no glyph the terminal prints can be taller than what we measured
-      const glyphs =
-        Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('') +
-        Array.from({ length: 256 }, (_, i) => String.fromCharCode(0x2500 + i)).join('') +
-        '—–‘’“”…•·×÷≥≤≠←→↑↓✓★●○';
-      let maxAscent = 0;
-      let maxDescent = 0;
-      for (const ch of glyphs) {
-        const m = ctx.measureText(ch);
-        const ascent = m.actualBoundingBoxAscent ?? m.fontBoundingBoxAscent;
-        const descent = m.actualBoundingBoxDescent ?? m.fontBoundingBoxDescent;
-        if (Number.isFinite(ascent)) maxAscent = Math.max(maxAscent, ascent);
-        if (Number.isFinite(descent)) maxDescent = Math.max(maxDescent, descent);
-      }
-
-      if (maxAscent > 0 && maxDescent > 0) {
-        const ratio = (maxAscent + maxDescent) / 200;
-        if (ratio >= 0.9 && ratio <= 2) {
-          rowRatio = ratio;
-          rowRatioMeasured = true;
-          document.documentElement.style.setProperty('--row-ratio', String(rowRatio));
-        }
-      }
-    } catch {}
-  }
-
   function probeCharWidth() {
     const probe = document.createElement('span');
     probe.textContent = 'x'.repeat(40);
@@ -498,7 +444,6 @@
 
   function measure() {
     probeCharWidth();
-    if (!rowRatioMeasured) measureRowRatio();
 
     const style = getComputedStyle(screen);
     const innerWidth =
@@ -2651,8 +2596,8 @@
     stillAliveArtEl = document.createElement('div');
     stillAliveArtEl.className = 'still-alive-art';
     stillAliveArtEl.style.cssText = wide
-      ? 'position:absolute;top:1vh;right:2vw;width:42ch;white-space:pre;font-size:var(--font);line-height:var(--row-ratio);color:var(--accent);pointer-events:none;'
-      : 'width:fit-content;margin:0 auto 1vh;white-space:pre;font-size:min(var(--font),2.55vw);line-height:var(--row-ratio);color:var(--accent);pointer-events:none;';
+      ? 'position:absolute;top:1vh;right:2vw;width:42ch;white-space:pre;font-size:var(--font);line-height:1;color:var(--accent);pointer-events:none;'
+      : 'width:fit-content;margin:0 auto 1vh;white-space:pre;font-size:min(var(--font),2.55vw);line-height:1;color:var(--accent);pointer-events:none;';
     stillAliveOverlay.appendChild(stillAliveArtEl);
 
     stillAliveLyricsEl = document.createElement('div');
@@ -3828,14 +3773,6 @@
 
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(() => measure()).observe(screen);
-  }
-
-  // system fonts are instant, but re-measure once webfonts settle just in case
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(() => {
-      rowRatioMeasured = false;
-      measure();
-    });
   }
 
   // desktop only: mobile browsers report outer/inner sizes unreliably

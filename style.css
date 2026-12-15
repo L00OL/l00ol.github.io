@@ -6,8 +6,7 @@
   --line: #1c1c1c;
   --accent: #6366f1;
   --font: 14px;
-  --row-ratio: 1.3;
-  --row: calc(var(--font) * var(--row-ratio));
+  --row: var(--font);
 }
 
 * {
@@ -438,7 +437,7 @@ body {
   color: #d6d6d6;
   font-family: inherit;
   font-size: var(--font);
-  line-height: var(--row-ratio);
+  line-height: 1;
   padding: 1vh 2vw;
   overflow-y: auto;
   user-select: text;
@@ -551,7 +550,7 @@ html.caps-lock {
   #print-art {
     display: block !important;
     font-size: 16px;
-    line-height: var(--row-ratio);
+    line-height: 1;
     white-space: pre;
     color: var(--accent);
     margin-top: 10vh;
