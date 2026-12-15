@@ -524,7 +524,32 @@
 // commands
 
   const COMMANDS = {
-    help() {
+    help(args) {
+      const flagged = Array.isArray(args) && args.some((a) => a.startsWith('-'));
+
+      if (flagged) {
+        return [
+          '<span class="dim">you found the other list</span>',
+          '',
+          '<span class="dim">eggs</span>',
+          helpLine('42', '', 'the answer'),
+          helpLine('lol', '', 'lol'),
+          helpLine('bruh', '', 'bruh moment'),
+          helpLine('owo', '', 'owO'),
+          '',
+          '<span class="dim">window</span>',
+          helpLine('break', '', 'shatter the window'),
+          helpLine('crt', '', 'power-on animation'),
+          helpLine('dvd', '', 'leave it running'),
+          helpLine('reboot', '', 'reload the page'),
+          '',
+          '<span class="dim">elsewhere</span>',
+          helpLine('matrix', '', 'alias of cmatrix'),
+          helpLine('sudo', '', 'make me a sandwich'),
+          helpLine('rm -rf /', '', 'do not')
+        ];
+      }
+
       const hint =
         maxChars >= 60
           ? ['<span class="dim">history: ↑ / ↓    autocomplete: tab    scroll: wheel / pgup / pgdn</span>']
@@ -553,6 +578,7 @@
         helpLine('snake', '', 'eat the dots'),
         helpLine('clear', '', 'clear the screen'),
         helpLine('date', '', 'current time'),
+        helpLine('help', '[-a]', 'this list, or everything'),
         '',
         ...hint
       ];
