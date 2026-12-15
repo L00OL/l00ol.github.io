@@ -3491,7 +3491,7 @@
         let len = 0;
         for (let x = 0; x < BASE[nextType][y].length; x++) {
           if (BASE[nextType][y][x]) {
-            html += `<span style="background:${COLORS[nextType]}59">  </span>`;
+            html += `<span style="background:${COLORS[nextType]}">  </span>`;
           } else {
             html += '  ';
           }
@@ -3519,7 +3519,7 @@
             const vy = py + y - VIS;
             if (vy < 0 || vy >= visRows) continue;
             grid[vy][px + x] = ghost
-              ? { text: '  ', cls: 'tk-c', bg: `${COLORS[type]}26`, color: COLORS[type], ghost: true }
+              ? { text: '  ', cls: 'tk-c', bg: `${COLORS[type]}14`, color: `${COLORS[type]}66`, ghost: true }
               : { text: '  ', cls: 'tk-c', bg: COLORS[type] };
           }
         }
