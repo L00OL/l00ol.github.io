@@ -2486,12 +2486,15 @@
   let stillAliveAudio = null;
   let stillAliveOverlay = null;
   let stillAliveLyricsEl = null;
+  let stillAliveArtEl = null;
 
   function stillAlive() {
     if (stillAliveRunning || matrixRunning || snakeRunning || smashing || saverOn) return;
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isPc =
+      window.matchMedia && window.matchMedia('(pointer: fine) and (min-width: 701px)').matches;
 
     const terminal = document.querySelector('.terminal');
     stillAliveOverlay = document.createElement('div');
@@ -2500,8 +2503,17 @@
 
     stillAliveLyricsEl = document.createElement('div');
     stillAliveLyricsEl.className = 'still-alive-lyrics';
-    stillAliveLyricsEl.style.cssText = 'width:100%;white-space:pre;color:var(--fg);';
+    stillAliveLyricsEl.style.cssText = isPc
+      ? 'width:calc(100% - 48ch);white-space:pre;color:var(--fg);float:left;'
+      : 'width:100%;white-space:pre;color:var(--fg);';
     stillAliveOverlay.appendChild(stillAliveLyricsEl);
+
+    if (isPc) {
+      stillAliveArtEl = document.createElement('div');
+      stillAliveArtEl.className = 'still-alive-art';
+      stillAliveArtEl.style.cssText = 'position:absolute;top:0;right:2vw;width:42ch;white-space:pre;font-size:12px;line-height:1;color:var(--accent);pointer-events:none;';
+      stillAliveOverlay.appendChild(stillAliveArtEl);
+    }
 
     stillAliveRunning = true;
     input.disabled = true;
@@ -2518,6 +2530,12 @@
       if (entry.clear && char === 0) {
         stillAliveLyricsEl.textContent = '';
         curSpan = null;
+        if (stillAliveArtEl) stillAliveArtEl.textContent = '';
+      }
+
+      if (entry.image && stillAliveArtEl) {
+        const art = STILL_ALIVE_ART[entry.image];
+        if (art) stillAliveArtEl.textContent = art.join('\n');
       }
 
       const text = (entry.text || '').trimStart();
@@ -2557,6 +2575,7 @@
         stillAliveOverlay.remove();
         stillAliveOverlay = null;
         stillAliveLyricsEl = null;
+        stillAliveArtEl = null;
       }
       input.disabled = false;
       setTimeout(() => input.focus(), 0);
