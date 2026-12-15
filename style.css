@@ -131,7 +131,7 @@ body {
   position: absolute;
   top: 34px;
   right: 0;
-  bottom: 0;
+  bottom: var(--row);
   left: 0;
   z-index: 5;
   display: block;
@@ -141,7 +141,7 @@ body {
   position: absolute;
   top: 34px;
   right: 0;
-  bottom: 0;
+  bottom: var(--row);
   left: 0;
   z-index: 10;
   display: block;
@@ -426,7 +426,7 @@ body {
   position: absolute;
   top: 34px;
   right: 0;
-  bottom: 0;
+  bottom: var(--row);
   left: 0;
   z-index: 5;
   background: #000;
