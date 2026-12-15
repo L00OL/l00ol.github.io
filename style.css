@@ -434,7 +434,7 @@ body {
   font-family: inherit;
   font-size: var(--font);
   line-height: var(--row);
-  padding: 2vh 2vw;
+  padding: 1vh 2vw;
   overflow-y: auto;
   user-select: text;
 }
