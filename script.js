@@ -3095,7 +3095,7 @@
     navigator.getBattery().then((battery) => {
       function batteryCheck() {
         titleState.battery =
-          !battery.charging && battery.level <= 0.10 ? 'plug in.' : null;
+          !battery.charging && battery.level <= 0.10 ? 'WARNING: low battery' : null;
         updateTitle();
       }
       battery.addEventListener('levelchange', batteryCheck);
