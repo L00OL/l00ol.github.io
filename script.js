@@ -2630,6 +2630,18 @@
       off += entry.dur > 0 ? (t ? Math.floor(entry.dur / t.length) * t.length : entry.dur) : 0;
     }
 
+    // the last pitched note rings past the final lyric, so the screen
+    // stays up until it (plus a fade tail) is done, not until lyrics end
+    let lastPitchEnd = 0;
+    {
+      let t = 0;
+      for (const note of STILL_ALIVE_NOTES) {
+        t += note.d;
+        if (note.f > 0) lastPitchEnd = t;
+      }
+    }
+    const endAtMs = Math.max(off, lastPitchEnd) * SONG_SCALE + 1500;
+
     let audioT0 = 0;
     let wallT0 = 0;
     let outLagMs = 0;
@@ -2692,6 +2704,10 @@
       }
 
       if (idx >= STILL_ALIVE_LYRICS.length) {
+        if (now < endAtMs) {
+          raf = requestAnimationFrame(tick);
+          return;
+        }
         stop();
         return;
       }
