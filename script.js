@@ -2583,15 +2583,13 @@
     };
 
     const startEverything = () => {
-      // single timing anchor shared by music and text
-      audioT0 = stillAliveAudio ? stillAliveAudio.currentTime : Date.now() / 1000;
-
-      // schedule all music notes from the same anchor
+      // Music: schedule from audio.currentTime ("now" in audio clock)
       if (stillAliveAudio && !reduce) {
+        const now = stillAliveAudio.currentTime;
         let t = 0;
         for (const note of STILL_ALIVE_NOTES) {
           if (!stillAliveRunning) break;
-          const when = audioT0 + t / 1000;
+          const when = now + t / 1000;
           if (note.f > 0) {
             try {
               const osc = audio.createOscillator();
@@ -2609,12 +2607,11 @@
         }
       }
 
-      // schedule every line start from the same audio-clock anchor
+      // Text: schedule from wall clock "now" using setTimeout
+      const wallT0 = performance.now();
       for (let i = 0; i < STILL_ALIVE_LYRICS.length; i++) {
         if (!stillAliveRunning) break;
-        const whenSec = audioT0 + lineStarts[i] / 1000;
-        const nowSec = stillAliveAudio ? stillAliveAudio.currentTime : Date.now() / 1000;
-        const delayMs = Math.max(0, (whenSec - nowSec) * 1000);
+        const delayMs = Math.max(0, lineStarts[i] - (performance.now() - wallT0));
         setTimeout(() => { printLine(i); }, delayMs);
       }
     };
