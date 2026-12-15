@@ -2539,36 +2539,78 @@
     input.focus();
   });
 
-  let touchStart = null;
+  // pointer events, not touch events: every scroll rebuilds the rows, and a
+  // touch keeps targeting the row that was just replaced
+  let touchId = null;
+  let touchStart = 0;
   let touchLines = 0;
+  let touchScrolled = false;
 
   // one line per this many pixels of travel
   const TOUCH_STEP = 20;
 
-  screen.addEventListener('touchstart', (event) => {
-    touchStart = event.touches[0].clientY;
-    touchLines = 0;
-  }, { passive: true });
+  screen.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch' || !event.isPrimary) return;
+    if (snakeRunning || matrixRunning || saverOn || smashing) return;
 
-  screen.addEventListener('touchmove', (event) => {
-    if (touchStart === null) return;
+    touchId = event.pointerId;
+    touchStart = event.clientY;
+    touchLines = 0;
+    touchScrolled = false;
+  });
+
+  screen.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== touchId) return;
+
+    // take the gesture over only once it is a drag, so taps still hit links
+    if (!screen.hasPointerCapture(event.pointerId)) {
+      if (Math.abs(event.clientY - touchStart) < 6) return;
+      try {
+        screen.setPointerCapture(event.pointerId);
+      } catch {
+        // the capture is an optimisation, not a requirement
+      }
+    }
 
     // count the whole swipe, not the last little movement
-    const lines = Math.trunc((event.touches[0].clientY - touchStart) / TOUCH_STEP);
+    const lines = Math.trunc((event.clientY - touchStart) / TOUCH_STEP);
     const delta = lines - touchLines;
     if (!delta) return;
 
     scrollBy(delta);
     touchLines = lines;
-  }, { passive: true });
+    touchScrolled = true;
+  });
 
-  screen.addEventListener('touchend', () => {
-    touchStart = null;
-  }, { passive: true });
+  const endTouch = (event, settle) => {
+    if (event.pointerId !== touchId) return;
 
-  screen.addEventListener('touchcancel', () => {
-    touchStart = null;
-  }, { passive: true });
+    if (settle) {
+      const lines = Math.trunc((event.clientY - touchStart) / TOUCH_STEP);
+      const delta = lines - touchLines;
+      if (delta) {
+        scrollBy(delta);
+        touchLines = lines;
+        touchScrolled = true;
+      }
+    }
+
+    if (screen.hasPointerCapture(event.pointerId)) {
+      screen.releasePointerCapture(event.pointerId);
+    }
+    touchId = null;
+  };
+
+  screen.addEventListener('pointerup', (event) => endTouch(event, true));
+  screen.addEventListener('pointercancel', (event) => endTouch(event, false));
+
+  // a swipe that happens to end on a link must not open it
+  screen.addEventListener('click', (event) => {
+    if (!touchScrolled) return;
+    touchScrolled = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
 
   window.addEventListener('resize', measure);
   window.addEventListener('resize', drawBackdrop);
