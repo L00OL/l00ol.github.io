@@ -514,7 +514,6 @@ html.caps-lock {
 
   #print-art {
     display: block !important;
-    text-align: center;
     font-size: 16px;
     line-height: 1.5;
     white-space: pre;
