@@ -2486,7 +2486,6 @@
   let stillAliveAudio = null;
   let stillAliveOverlay = null;
   let stillAliveLyricsEl = null;
-  let stillAliveArtEl = null;
 
   function stillAlive() {
     if (stillAliveRunning || matrixRunning || snakeRunning || smashing || saverOn) return;
@@ -2501,33 +2500,37 @@
 
     stillAliveLyricsEl = document.createElement('div');
     stillAliveLyricsEl.className = 'still-alive-lyrics';
-    stillAliveLyricsEl.style.cssText = 'float:left;width:51ch;white-space:pre;';
-    stillAliveArtEl = document.createElement('div');
-    stillAliveArtEl.className = 'still-alive-art';
-    stillAliveArtEl.style.cssText = 'float:right;width:42ch;white-space:pre;font-size:12px;line-height:1;';
+    stillAliveLyricsEl.style.cssText = 'width:100%;white-space:pre;';
     stillAliveOverlay.appendChild(stillAliveLyricsEl);
-    stillAliveOverlay.appendChild(stillAliveArtEl);
 
     stillAliveRunning = true;
     input.disabled = true;
     input.blur();
 
     let line = 0;
+    let char = 0;
     const printNext = () => {
       if (!stillAliveRunning) return;
       const entry = STILL_ALIVE_LYRICS[line];
       if (!entry) { stop(); return; }
 
-      if (entry.clear) stillAliveLyricsEl.textContent = '';
-      if (entry.image) {
-        const art = STILL_ALIVE_ART[entry.image];
-        if (art) stillAliveArtEl.textContent = art.join('\n');
+      if (entry.clear) {
+        stillAliveLyricsEl.textContent = '';
+        char = 0;
       }
-      if (entry.text) stillAliveLyricsEl.textContent += entry.text;
 
-      line++;
-      if (entry.dur > 0) setTimeout(printNext, entry.dur);
-      else printNext();
+      const text = entry.text || '';
+      if (char < text.length) {
+        stillAliveLyricsEl.textContent += text[char];
+        char++;
+        setTimeout(printNext, 40);
+      } else {
+        if (entry.text && !text.endsWith('\n')) stillAliveLyricsEl.textContent += '\n';
+        char = 0;
+        line++;
+        if (entry.dur > 0) setTimeout(printNext, entry.dur);
+        else printNext();
+      }
     };
 
     printNext();
@@ -2545,7 +2548,6 @@
         stillAliveOverlay.remove();
         stillAliveOverlay = null;
         stillAliveLyricsEl = null;
-        stillAliveArtEl = null;
       }
       input.disabled = false;
       setTimeout(() => input.focus(), 0);

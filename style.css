@@ -430,17 +430,8 @@ body {
 }
 
 .still-alive-lyrics {
-  float: left;
-  width: 51ch;
+  width: 100%;
   white-space: pre;
-}
-
-.still-alive-art {
-  float: right;
-  width: 42ch;
-  white-space: pre;
-  font-size: 12px;
-  line-height: 1;
 }
 
 .dvd-logo {
