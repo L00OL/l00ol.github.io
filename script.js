@@ -559,7 +559,7 @@
               '<span class="dim">scroll: wheel / pgup / pgdn</span>'
             ];
 
-      return [
+      const filesystem = [
         '<span class="dim">filesystem</span>',
         helpLine('ls', '[-a]', 'list files'),
         helpLine('cd', '<dir>', 'change directory'),
@@ -567,8 +567,10 @@
         helpLine('cat', '<file>', 'print a file'),
         helpLine('grep', '<pat> <file>', 'search text'),
         helpLine('find', '<pat>', 'find files by name'),
-        helpLine('tree', '[dir]', 'show the file tree'),
-        '',
+        helpLine('tree', '[dir]', 'show the file tree')
+      ];
+
+      const general = [
         '<span class="dim">general</span>',
         helpLine('fastfetch', '', 'system information'),
         helpLine('share', '[cmd]', 'make a command link'),
@@ -578,10 +580,22 @@
         helpLine('snake', '', 'eat the dots'),
         helpLine('clear', '', 'clear the screen'),
         helpLine('date', '', 'current time'),
-        helpLine('help', '[-a]', 'this list, or everything'),
-        '',
-        ...hint
+        helpLine('help', '[-a]', 'this list, or everything')
       ];
+
+      // one row is taken by the prompt line itself
+      const available = Math.max(3, maxRows - 1);
+      const spaced = [...filesystem, '', ...general, ...hint];
+      const tight = [...filesystem, '', ...general];
+      const minimal = [...filesystem, ...general];
+      const layouts = [
+        [...filesystem, '', ...general, '', ...hint],
+        spaced,
+        tight,
+        minimal
+      ];
+
+      return layouts.find((rows) => rows.length <= available) || minimal;
     },
 
     ls(args) {
