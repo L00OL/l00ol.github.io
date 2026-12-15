@@ -1701,7 +1701,9 @@
 
     window.addEventListener('keydown', stop);
     window.addEventListener('resize', stop);
-    terminal.addEventListener('pointerdown', stop);
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+      terminal.addEventListener('pointerdown', stop);
+    }
 
     frame = requestAnimationFrame(draw);
   }
@@ -2681,7 +2683,7 @@
     const style = getComputedStyle(terminalEl);
     const fontSize = parseFloat(style.fontSize) || 14;
     const titlebarH = 34;
-    const bottomH = rowHeight;
+    const bottomH = 0;
     const width = terminalEl.clientWidth;
     const height = terminalEl.clientHeight - titlebarH - bottomH;
 
