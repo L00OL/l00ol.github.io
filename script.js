@@ -3491,7 +3491,7 @@
         let len = 0;
         for (let x = 0; x < BASE[nextType][y].length; x++) {
           if (BASE[nextType][y][x]) {
-            html += `<span style="background:${COLORS[nextType]}">  </span>`;
+            html += `<span style="background:${COLORS[nextType]}59">  </span>`;
           } else {
             html += '  ';
           }
