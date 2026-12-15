@@ -157,9 +157,9 @@ body {
   pointer-events: none;
 }
 
-.terminal.stillalive .prompt-line {
-  opacity: 0;
-  pointer-events: none;
+.terminal.stillalive .prompt-line,
+.terminal.stillalive .keybar {
+  display: none;
 }
 
 .row {
