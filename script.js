@@ -765,6 +765,7 @@
             ];
 
       const filesystem = [
+        '',
         '<span class="dim">filesystem</span>',
         helpLine('ls', '[-a]', 'list files'),
         helpLine('cd', '<dir>', 'change directory'),
