@@ -2528,17 +2528,24 @@
     input.blur();
 
     let line = 0;
-    let lineOffsetMs = 0;
     let char = 0;
     let curSpan = null;
     let audioT0 = null;
 
-    const scheduleNext = () => {
+    // pre-compute absolute start offset (ms) for each line from t0
+    const lineStarts = [];
+    let off = 0;
+    for (const entry of STILL_ALIVE_LYRICS) {
+      lineStarts.push(off);
+      off += entry.dur > 0 ? entry.dur : 400;
+    }
+
+    const printLine = (lineIdx) => {
       if (!stillAliveRunning) return;
-      const entry = STILL_ALIVE_LYRICS[line];
+      const entry = STILL_ALIVE_LYRICS[lineIdx];
       if (!entry) { stop(); return; }
 
-      if (entry.clear && char === 0) {
+      if (entry.clear) {
         stillAliveLyricsEl.textContent = '';
         curSpan = null;
         if (stillAliveArtEl) stillAliveArtEl.textContent = '';
@@ -2550,9 +2557,8 @@
       }
 
       const text = (entry.text || '').trimStart();
-      if (!curSpan || curSpan.dataset.line != line) {
+      if (!curSpan) {
         curSpan = document.createElement('span');
-        curSpan.dataset.line = line;
         if (entry.color) curSpan.style.color = entry.color;
         stillAliveLyricsEl.appendChild(curSpan);
       }
@@ -2561,37 +2567,26 @@
       const budget = entry.dur > 0 ? entry.dur : 400;
       const charDelay = Math.max(20, Math.floor(budget / Math.max(1, totalChars)));
 
-      // Anchor this entry's start to the audio clock so text and music stay locked together
-      const targetSec = audioT0 + lineOffsetMs / 1000;
-      const nowSec = stillAliveAudio ? stillAliveAudio.currentTime : Date.now() / 1000;
-      const delayMs = Math.max(0, (targetSec - nowSec) * 1000);
-
-      setTimeout(() => {
+      const typeNextChar = () => {
         if (!stillAliveRunning) return;
-        char = 0;
-        const typeNextChar = () => {
-          if (!stillAliveRunning) return;
-          if (char < totalChars) {
-            curSpan.textContent += text[char];
-            char++;
-            setTimeout(typeNextChar, charDelay);
-          } else {
-            if (entry.text && !text.endsWith('\n')) curSpan.textContent += '\n';
-            curSpan = null;
-            lineOffsetMs += budget;
-            line++;
-            scheduleNext();
-          }
-        };
-        typeNextChar();
-      }, delayMs);
+        if (char < totalChars) {
+          curSpan.textContent += text[char];
+          char++;
+          setTimeout(typeNextChar, charDelay);
+        } else {
+          if (entry.text && !text.endsWith('\n')) curSpan.textContent += '\n';
+          char = 0;
+          curSpan = null;
+        }
+      };
+      typeNextChar();
     };
 
     const startEverything = () => {
-      // Single timing anchor shared by music and text
+      // single timing anchor shared by music and text
       audioT0 = stillAliveAudio ? stillAliveAudio.currentTime : Date.now() / 1000;
 
-      // Schedule all music notes from the same anchor
+      // schedule all music notes from the same anchor
       if (stillAliveAudio && !reduce) {
         let t = 0;
         for (const note of STILL_ALIVE_NOTES) {
@@ -2614,8 +2609,14 @@
         }
       }
 
-      // Start text from the same anchor
-      scheduleNext();
+      // schedule every line start from the same audio-clock anchor
+      for (let i = 0; i < STILL_ALIVE_LYRICS.length; i++) {
+        if (!stillAliveRunning) break;
+        const whenSec = audioT0 + lineStarts[i] / 1000;
+        const nowSec = stillAliveAudio ? stillAliveAudio.currentTime : Date.now() / 1000;
+        const delayMs = Math.max(0, (whenSec - nowSec) * 1000);
+        setTimeout(() => { printLine(i); }, delayMs);
+      }
     };
 
     if (stillAliveAudio) {
