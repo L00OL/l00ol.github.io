@@ -103,7 +103,10 @@
           'yes\n' +
           ':q\n' +
           'help -a\n' +
-          'reboot\n',
+          'reboot\n' +
+          'stillalive\n' +
+          'break\n' +
+          'dvd\n',
 
         '.plan': 'no plans.\n',
 
@@ -222,7 +225,18 @@
             'outrunmc.com added to projects.\n' +
             'dummy projects removed.\n' +
             'readmes rewritten.\n' +
-            'setup.md added.\n'
+            'setup.md added.\n',
+          '2026-12-14.md':
+            '14 dec 2026\n' +
+            '\n' +
+            'read an old article about konami codes.\n' +
+            'up, up, down, down, left, right, left, right, b, a.\n' +
+            'https://en.wikipedia.org/wiki/Konami_Code\n' +
+            '\n' +
+            'apparently webmasters used to hide that in their pages\n' +
+            'and see if anyone pressed it.\n' +
+            '\n' +
+            'no games from 1988 in here, but the keyboard works anyway.\n'
         }
       }
     },
