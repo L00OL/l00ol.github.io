@@ -2547,16 +2547,22 @@
         stillAliveLyricsEl.appendChild(curSpan);
       }
 
-      if (char < text.length) {
+      const totalChars = text.length;
+      const budget = entry.dur > 0 ? entry.dur : 400;
+      const charDelay = Math.max(20, Math.floor(budget / Math.max(1, totalChars)));
+
+      if (char < totalChars) {
         curSpan.textContent += text[char];
         char++;
-        setTimeout(printNext, 40);
+        setTimeout(printNext, charDelay);
       } else {
         if (entry.text && !text.endsWith('\n')) curSpan.textContent += '\n';
         char = 0;
         curSpan = null;
+        const typedTime = totalChars * charDelay;
+        const remain = Math.max(0, entry.dur - typedTime);
         line++;
-        if (entry.dur > 0) setTimeout(printNext, entry.dur);
+        if (entry.dur > 0) setTimeout(printNext, remain);
         else printNext();
       }
     };
