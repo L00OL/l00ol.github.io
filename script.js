@@ -3969,7 +3969,7 @@
       '',
       `<span class="p">${promptText()}</span>`
     );
-  } else if (initialCommand && initialCommand !== 'stillalive') {
+  } else if (initialCommand) {
     write(`<span class="p">${promptText()}</span>${esc(initialCommand)}`);
     setTimeout(() => execute(initialCommand, true), 1500);
   } else {
