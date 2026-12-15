@@ -45,7 +45,9 @@
           '  fastfetch\n' +
           '  help\n' +
           '\n' +
-          'the files in ~/site are the real ones this page is made of.\n',
+          'the files in ~/site are the real ones this page is made of.\n' +
+          '\n' +
+          'some of this is hidden. ls -a knows.\n',
 
         '.bashrc':
           "export PS1='\\u@\\h:\\w\\$ '\n" +
@@ -92,6 +94,49 @@
             'of typing ls -a like a real one.\n'
         },
 
+        '.bash_history':
+          'ls\n' +
+          'cd projects/outrunmc\n' +
+          'cat README.md\n' +
+          'sudo make me a sandwich\n' +
+          'ls -a\n' +
+          'yes\n' +
+          ':q\n' +
+          'help -a\n' +
+          'reboot\n',
+
+        '.plan': 'no plans.\n',
+
+        '.vimrc':
+          'syntax on\n' +
+          'set number\n' +
+          '\n' +
+          '" exit is a state of mind\n',
+
+        '.ssh': {
+          config:
+            'Host outrun\n' +
+            '  HostName play.outrunmc.com\n' +
+            '  User lol\n' +
+            '\n' +
+            'Host zerozero\n' +
+            '  HostName 127.0.0.1\n' +
+            '  User lol\n' +
+            '\n' +
+            '# ssh is not installed. this is a website.\n'
+        },
+
+        '.trash': {
+          'README.md':
+            'deleted 13 dec 2026:\n' +
+            '\n' +
+            '  dummy projects\n' +
+            '  an idea for a blog\n' +
+            '  a screenshot of this terminal\n' +
+            '\n' +
+            'no restore.\n'
+        },
+
         projects: {
           'README.md':
             'projects\n' +
@@ -129,7 +174,8 @@
               'world border: 750 radius\n' +
               '\n' +
               'streams:\n' +
-              '  twitch.tv/outrunmc\n'
+              '  twitch.tv/outrunmc\n',
+            '.seed': 'outrun\n'
           },
 
                     'imac-linux': {
@@ -145,6 +191,12 @@
               '\n' +
               'patches: amdgpu-5k stitch layer 7,\n' +
               'hide slave, lean core 7.2.x\n',
+            '.build.log':
+              '[1/3] building kernel modules\n' +
+              '[2/3] breaking audio\n' +
+              '[3/3] breaking audio again\n' +
+              '\n' +
+              'build failed. expected.\n'
           },
         },
 
@@ -154,6 +206,15 @@
             '- zerozero.lol is this terminal site\n' +
             '- imac-linux keeps me sane\n' +
             '- keep it ugly on purpose\n',
+          '2026-12-01.md':
+            '1 dec 2026\n' +
+            '\n' +
+            'zerozero.lol is 3500 rub.\n' +
+            'that is a lot of money for zero zero.\n',
+          '.todo':
+            '[ ] buy the domain\n' +
+            '[x] think about buying the domain\n' +
+            '[ ] stop thinking about it\n',
           '2026-12-13.md':
             '13 dec 2026\n' +
             '\n' +
@@ -164,6 +225,58 @@
             'setup.md added.\n'
         }
       }
+    },
+
+    etc: {
+      hostname: 'zerozero\n',
+      motd:
+        'welcome.\n' +
+        '\n' +
+        'nothing here is real except the effort.\n',
+      'os-release':
+        'NAME="zerozero"\n' +
+        'ID=zerozero\n' +
+        'PRETTY_NAME="zerozero 1.0"\n' +
+        'HOME_URL="https://zerozero.lol"\n',
+      hosts:
+        '127.0.0.1   localhost zerozero\n' +
+        '::1         localhost\n' +
+        '\n' +
+        '# zerozero.lol is not in here yet.\n',
+      passwd:
+        'root:x:0:0:root:/root:/bin/sh\n' +
+        'lol:x:1000:1000:lol:/home/lol:/bin/sh\n' +
+        'nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin\n'
+    },
+
+    var: {
+      log: {
+        'auth.log':
+          'dec 15 03:14:07 zerozero sudo: lol : 3 incorrect password attempts\n' +
+          'dec 15 03:14:44 zerozero sudo: lol : command not allowed\n' +
+          'dec 15 03:15:12 zerozero sudo: lol : make me a sandwich\n',
+        syslog:
+          'dec 15 02:00:01 zerozero systemd[1]: started dvd screensaver\n' +
+          'dec 15 02:47:13 zerozero kernel: window integrity 100%\n' +
+          'dec 15 03:02:59 zerozero devtools[404]: no peeking.\n'
+      }
+    },
+
+    tmp: {
+      'reminder.txt':
+        'reminder:\n' +
+        '\n' +
+        'register zerozero.lol.\n' +
+        '3500 rub. still thinking about it.\n',
+      'note.txt':
+        'if you are reading this, the tab stayed open.\n' +
+        'that is the whole note.\n'
+    },
+
+    dev: {
+      null: '',
+      zero: binaryFile('8.0 EiB of zeroes'),
+      random: binaryFile('true randomness, probably')
     }
   };
 
