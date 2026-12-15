@@ -2493,8 +2493,7 @@
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const isPc =
-      window.matchMedia && window.matchMedia('(pointer: fine) and (min-width: 701px)').matches;
+    const wide = window.innerWidth >= 701;
 
     const terminal = document.querySelector('.terminal');
     terminal.classList.add('stillalive');
@@ -2504,12 +2503,12 @@
 
     stillAliveLyricsEl = document.createElement('div');
     stillAliveLyricsEl.className = 'still-alive-lyrics';
-    stillAliveLyricsEl.style.cssText = isPc
+    stillAliveLyricsEl.style.cssText = wide
       ? 'width:calc(100% - 48ch);white-space:pre;color:var(--fg);float:left;'
       : 'width:100%;white-space:pre;color:var(--fg);';
     stillAliveOverlay.appendChild(stillAliveLyricsEl);
 
-    if (isPc) {
+    if (wide) {
       stillAliveArtEl = document.createElement('div');
       stillAliveArtEl.className = 'still-alive-art';
       stillAliveArtEl.style.cssText = 'position:absolute;top:0;right:2vw;width:42ch;white-space:pre;font-size:12px;line-height:1;color:var(--accent);pointer-events:none;';
@@ -3218,14 +3217,14 @@
 // narrator — the terminal comments on what you're doing
 
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) {
+    if (!document.hidden && !stillAliveRunning) {
       write(msg('you\'re back.'));
     }
   });
 
   window.addEventListener('contextmenu', (event) => {
     event.preventDefault();
-    write(msg('that won\'t do anything.'));
+    if (!stillAliveRunning) write(msg('that won\'t do anything.'));
   }, true);
 
 // background
