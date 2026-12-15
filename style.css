@@ -194,6 +194,16 @@ body {
   cursor: pointer;
 }
 
+@media (pointer: coarse) {
+  .tetris-text {
+    font-size: 14px;
+  }
+
+  .tetris-text .tk-btn {
+    padding: 3px 8px;
+  }
+}
+
 .terminal.snake .prompt-line,
 .terminal.tetris .prompt-line {
   opacity: 0;

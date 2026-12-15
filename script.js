@@ -3226,7 +3226,7 @@
 
     const coarse =
       window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    const cellPx = (charWidth > 0 ? charWidth : 8) * 2;
+    let cellPx = (charWidth > 0 ? charWidth : 8) * 2;
 
     // 10 x 20 visible, plus two hidden rows on top to spawn into
     const COLS = 10;
@@ -3284,6 +3284,7 @@
     let frame = 0;
     let last = 0;
     let dirty = true;
+    let lastLineChars = COLS * 2 + 2;
 
     const level = () => Math.floor(lines / 10) + 1;
     const matrixOf = (piece) => ROTS[piece.type][piece.rot];
@@ -3481,6 +3482,26 @@
       return ' '.repeat(pad) + text + ' '.repeat(Math.max(0, inner - pad - text.length));
     }
 
+    function nextShapeLines() {
+      const out = [];
+      if (!nextType) return out;
+      const bounds = shapeBounds(BASE[nextType]);
+      for (let y = bounds.minY; y <= bounds.maxY; y++) {
+        let html = '';
+        let len = 0;
+        for (let x = 0; x < BASE[nextType][y].length; x++) {
+          if (BASE[nextType][y][x]) {
+            html += `<span style="background:${COLORS[nextType]}">  </span>`;
+          } else {
+            html += '  ';
+          }
+          len += 2;
+        }
+        out.push({ html: html.trimEnd(), len });
+      }
+      return out;
+    }
+
     function render() {
       const visRows = ROWS - VIS;
       const grid = Array.from({ length: visRows }, (_, vy) =>
@@ -3523,6 +3544,26 @@
       });
       linesOut.push(border('└' + bar + '┘'));
 
+      // touch layout: panel under the board instead of beside it
+      if (coarse) {
+        const below = [];
+        const putBelow = (html, len) => below.push({ html, len });
+        putBelow('', 0);
+        const stats1 = `score ${score}  level ${level()}`;
+        const stats2 = `lines ${lines}  next ${nextType || ''}`;
+        putBelow(stats1, stats1.length);
+        putBelow(stats2, stats2.length);
+        nextShapeLines().forEach((entry) => below.push(entry));
+        putBelow('<span class="tk-btn" data-act="drop">[ slam ]</span>  <span class="tk-btn" data-act="quit">[ quit ]</span>', 18);
+        putBelow('tap: spin', 9);
+        putBelow('drag: move', 10);
+        putBelow('swipe up: spin', 14);
+        putBelow('flick down: slam', 16);
+        lastLineChars = Math.max(COLS * 2 + 2, ...below.map((entry) => entry.len));
+        pre.innerHTML = [...linesOut, ...below.map((entry) => entry.html)].join('\n');
+        return;
+      }
+
       // side panel, same text rows as the board
       const hud = [];
       const hudText = (text) => hud.push({ html: text, len: text.length });
@@ -3533,52 +3574,25 @@
       hudText(`lines ${lines}`);
       hudText('');
       hudText(`next ${nextType || ''}`);
-      if (nextType) {
-        const bounds = shapeBounds(BASE[nextType]);
-        for (let y = bounds.minY; y <= bounds.maxY; y++) {
-          let html = '';
-          let len = 0;
-          for (let x = 0; x < BASE[nextType][y].length; x++) {
-            if (BASE[nextType][y][x]) {
-              html += `<span style="background:${COLORS[nextType]}">  </span>`;
-              len += 2;
-            } else {
-              html += '  ';
-              len += 2;
-            }
-          }
-          hud.push({ html: html.trimEnd(), len });
-        }
-      }
+      hud.push(...nextShapeLines());
       hudText('');
       // hints sit on the last interior row of the board
       const padToBottom = (count) => {
         const start = linesOut.length - 1 - count;
         while (hud.length < start) hudText('');
       };
-      if (coarse) {
-        hud.push({ html: '<span class="tk-btn" data-act="drop">[ slam ]</span>', len: 8 });
-        hudText('');
-        hud.push({ html: '<span class="tk-btn" data-act="quit">[ quit ]</span>', len: 8 });
-        hudText('');
-        padToBottom(4);
-        hudText('tap: spin');
-        hudText('drag: move');
-        hudText('swipe up: spin');
-        hudText('flick down: slam');
-      } else {
-        padToBottom(8);
-        hudText('arrows: move');
-        hudText('down: soft drop');
-        hudText('space: slam');
-        hudText('up: spin');
-        hudText('x: spin');
-        hudText('z: spin back');
-        hudText('p: pause');
-        hudText('q: quit');
-      }
+      padToBottom(8);
+      hudText('arrows: move');
+      hudText('down: soft drop');
+      hudText('space: slam');
+      hudText('up: spin');
+      hudText('x: spin');
+      hudText('z: spin back');
+      hudText('p: pause');
+      hudText('q: quit');
 
       const hudW = hud.reduce((max, entry) => Math.max(max, entry.len), 0);
+      lastLineChars = COLS * 2 + 2 + hudW;
       pre.innerHTML = linesOut.map((line, i) => {
         const entry = hud[i];
         if (!entry) return line;
@@ -3818,6 +3832,8 @@
     spawnPiece();
     render();
     dirty = false;
+    const preW = pre.getBoundingClientRect().width;
+    if (preW > 0 && lastLineChars > 0) cellPx = (preW / lastLineChars) * 2;
     frame = requestAnimationFrame(loop);
   }
 
