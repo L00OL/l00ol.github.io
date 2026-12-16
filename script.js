@@ -424,10 +424,28 @@
     return `<span class="dim">${label}</span>${pad}${content}`;
   };
 
+  const FETCH_TIMEOUT_MS = 8000;
+
+  async function fetchTimed(url, options = {}, timeout = FETCH_TIMEOUT_MS) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timer = 0;
+    if (controller) {
+      timer = setTimeout(() => controller.abort(), timeout);
+    }
+    try {
+      return await fetch(url, {
+        ...options,
+        signal: controller ? controller.signal : options.signal
+      });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   function source(path) {
     return async () => {
       try {
-        const response = await fetch(assetUrl(path), { cache: 'no-store' });
+        const response = await fetchTimed(assetUrl(path), { cache: 'no-store' });
         if (!response.ok) return null;
         return await response.text();
       } catch {
@@ -447,8 +465,10 @@
 
   function shareUrl(command) {
     const where = window.location || {};
-    const origin = currentOrigin();
-    const path = where.pathname || '/';
+    const actualOrigin = where.origin;
+    const hasOrigin = actualOrigin && actualOrigin !== 'null';
+    const origin = hasOrigin ? actualOrigin : CANONICAL_ORIGIN;
+    const path = hasOrigin ? where.pathname || '/' : '/';
     return `${origin}${path}#${encodeURIComponent(command)}`;
   }
 
@@ -574,6 +594,9 @@
   let snakeRunning = false;
   let tetrisRunning = false;
   let lifeRunning = false;
+  let stillAliveRunning = false;
+  let saverOn = false;
+  let smashing = false;
   let konami = [];
 
   function modalRunning() {
@@ -1459,15 +1482,16 @@
 
     if (output && typeof output.then === 'function') {
       busy = true;
-      output
-        .then((lines) => {
+      output.then(
+        (lines) => {
           busy = false;
           if (lines) write(lines);
-        })
-        .catch(() => {
+        },
+        () => {
           busy = false;
           write(msg(`sh: ${name}: command failed`));
-        });
+        }
+      );
     } else if (output) {
       write(output);
     }
@@ -1622,8 +1646,6 @@
 
     window.location.replace('about:blank');
   }
-
-  let smashing = false;
 
   async function smashWindow() {
     if (busy || modalRunning()) return;
@@ -2041,6 +2063,8 @@
   };
 
   // decode run-length encoded life (b/o/$/!) into [x, y] cells
+  const LIFE_MAX_CELLS = 20000;
+
   function parseLifeRle(rle) {
     if (!rle || rle.length > 200000) return null;
     const cells = [];
@@ -2057,6 +2081,7 @@
       if (!Number.isFinite(n) || n <= 0) return null;
       if (ch === 'b' || ch === 'o') {
         if (ch === 'o') {
+          if (cells.length + n > LIFE_MAX_CELLS) return null;
           for (let i = 0; i < n; i++) cells.push([x + i, y]);
         }
         x += n;
@@ -3551,7 +3576,6 @@
   
   ];
 
-  let stillAliveRunning = false;
   let stillAliveAudio = null;
   let stillAliveOverlay = null;
   let stillAliveLyricsEl = null;
@@ -3562,7 +3586,7 @@
   // the real recording, fetched once; decode per audio context
   function loadStillAliveSong(ctx) {
     if (!stillAliveSongPromise) {
-      stillAliveSongPromise = fetch(assetUrl('still-alive.mp3'))
+      stillAliveSongPromise = fetchTimed(assetUrl('still-alive.mp3'), {}, 15000)
         .then((r) => {
           if (!r.ok) throw new Error('song');
           return r.arrayBuffer();
@@ -3661,6 +3685,8 @@
     let offTimer = 0;
     let offOverlay = null;
     let useWallClock = false;
+    let fallbackTimer = 0;
+    let onAudioState = null;
 
     // text waits out the output latency so it lands when the sound does
     const nowMs = () =>
@@ -3794,30 +3820,93 @@
     };
 
     let started = false;
+
+    function clearAudioListeners() {
+      if (stillAliveAudio && onAudioState) {
+        try { stillAliveAudio.removeEventListener('statechange', onAudioState); } catch {}
+      }
+      onAudioState = null;
+      window.removeEventListener('pointerdown', onUnlockGesture, true);
+      window.removeEventListener('keydown', onUnlockGesture, true);
+      window.removeEventListener('touchstart', onUnlockGesture, true);
+    }
+
+    function restartWithAudio() {
+      if (!stillAliveRunning || !useWallClock || !stillAliveAudio) return;
+      if (stillAliveAudio.state !== 'running') return;
+      if (endingStart >= 0 || offTimer) return;
+      useWallClock = false;
+      clearAudioListeners();
+      cancelAnimationFrame(raf);
+      raf = 0;
+      if (stillAliveSource) {
+        try { stillAliveSource.stop(); } catch {}
+        stillAliveSource = null;
+      }
+      idx = 0;
+      span = null;
+      text = '';
+      dur = 0;
+      shown = 0;
+      endingStart = -1;
+      if (stillAliveLyricsEl) stillAliveLyricsEl.textContent = '';
+      if (stillAliveArtEl) stillAliveArtEl.textContent = '';
+      startEverything();
+    }
+
+    function syncAudio() {
+      if (!stillAliveRunning || !stillAliveAudio) return;
+      if (stillAliveAudio.state !== 'running') return;
+      if (!started) {
+        started = true;
+        startEverything();
+      } else if (useWallClock) {
+        restartWithAudio();
+      }
+    }
+
     const startOnce = () => {
       if (started || !stillAliveRunning) return;
       started = true;
       startEverything();
     };
 
+    function onUnlockGesture() {
+      if (!stillAliveRunning || !stillAliveAudio || !useWallClock) return;
+      let resumed = null;
+      try { resumed = stillAliveAudio.resume(); } catch {}
+      if (resumed && typeof resumed.then === 'function') {
+        resumed.then(syncAudio, () => {});
+      } else {
+        syncAudio();
+      }
+    }
+
+    function armAudioUnlock() {
+      if (!stillAliveRunning || !stillAliveAudio || !useWallClock) return;
+      window.addEventListener('pointerdown', onUnlockGesture, true);
+      window.addEventListener('keydown', onUnlockGesture, true);
+      window.addEventListener('touchstart', onUnlockGesture, true);
+    }
+
     if (stillAliveAudio) {
       if (stillAliveAudio.state === 'running') {
         startOnce();
       } else {
-        const proceed = () => {
-          if (stillAliveAudio && stillAliveAudio.state === 'running') startOnce();
-        };
-        stillAliveAudio.addEventListener('statechange', proceed);
+        onAudioState = syncAudio;
+        stillAliveAudio.addEventListener('statechange', onAudioState);
         let resumed = null;
         try { resumed = stillAliveAudio.resume(); } catch {}
         if (resumed && typeof resumed.then === 'function') {
-          resumed.then(proceed, () => {});
+          resumed.then(syncAudio, () => {});
         }
         // autoplay blocked: still run the show silently instead of getting stuck
-        setTimeout(() => {
+        fallbackTimer = setTimeout(() => {
+          fallbackTimer = 0;
           if (started || !stillAliveRunning) return;
           useWallClock = true;
           startOnce();
+          armAudioUnlock();
         }, 350);
       }
     } else {
@@ -3851,6 +3940,11 @@
       if (!stillAliveRunning) return;
       stillAliveRunning = false;
       cancelAnimationFrame(raf);
+      if (fallbackTimer) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = 0;
+      }
+      clearAudioListeners();
       if (offTimer) {
         clearTimeout(offTimer);
         offTimer = 0;
@@ -4910,7 +5004,6 @@
 // logos spawn over time and bounce off the walls and each other
 
   const saverColors = ['#6366f1', '#e9eaff', '#818cf8', '#c7d2fe', '#a5b4fc'];
-  let saverOn = false;
   let saverEl = null;
   let saverLogos = [];
   let saverMax = 12;
@@ -5053,18 +5146,29 @@
     wakeX = mouseX;
     wakeY = mouseY;
     saverLast = performance.now();
+    let viewW = window.innerWidth;
+    let viewH = window.innerHeight;
 
     const step = (now) => {
       if (!saverOn) return;
       const dt = Math.min(0.05, Math.max(0, (now - saverLast) / 1000));
       saverLast = now;
 
-      const maxXOf = (l) => Math.max(0, window.innerWidth - l.w);
-      const maxYOf = (l) => Math.max(0, window.innerHeight - l.h);
+      const nextW = window.innerWidth;
+      const nextH = window.innerHeight;
+      if (nextW !== viewW || nextH !== viewH) {
+        viewW = nextW;
+        viewH = nextH;
+        for (const l of saverLogos) {
+          l.w = l.el.offsetWidth || l.w;
+          l.h = l.el.offsetHeight || l.h;
+        }
+      }
+
+      const maxXOf = (l) => Math.max(0, viewW - l.w);
+      const maxYOf = (l) => Math.max(0, viewH - l.h);
 
       for (const l of saverLogos) {
-        l.w = l.el.offsetWidth || l.w;
-        l.h = l.el.offsetHeight || l.h;
         l.x += l.vx * dt;
         l.y += l.vy * dt;
         if (l.x < 0) {
@@ -5375,16 +5479,21 @@
   form.addEventListener('submit', (event) => {
     event.preventDefault();
 
-    const value = input.value;
-    input.value = '';
-
     if (window.__zerozero_is_404) {
+      const value = input.value;
+      input.value = '';
       const trimmed = value.trim();
       if (trimmed) {
         window.location.replace(`${currentOrigin()}/#${encodeURIComponent(trimmed)}`);
       }
       return;
     }
+
+    // keep the typed command (and history) intact until the pending one finishes
+    if (busy || modalRunning()) return;
+
+    const value = input.value;
+    input.value = '';
 
     if (value.trim()) history.push(value.trim());
 
