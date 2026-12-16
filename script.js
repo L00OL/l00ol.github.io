@@ -812,7 +812,7 @@
         '<span class="dim">games</span>',
         helpLine('snake', '', 'eat the dots'),
         helpLine('tetris', '', 'stack the blocks'),
-        helpLine('life', '[-e]', 'draw, then watch')
+        helpLine('life', '[-e] [name]', 'draw, or a preset')
       ];
 
       // one row is taken by the prompt line itself
@@ -1196,8 +1196,10 @@
     },
 
     life(args) {
-      const edit = Array.isArray(args) && args.some((a) => a === '-e' || a === '--edit');
-      lifeGame({ edit });
+      const list = Array.isArray(args) ? args : [];
+      const edit = list.some((a) => a === '-e' || a === '--edit');
+      const named = list.find((a) => !a.startsWith('-') && LIFE_PATTERNS[a.toLowerCase()]);
+      lifeGame({ edit, pattern: named ? named.toLowerCase() : null });
       return [];
     },
 
@@ -1817,8 +1819,77 @@
 
 // conway's game of life
 
+  const LIFE_PATTERNS = {
+    glider: [[1, 0], [2, 1], [0, 2], [1, 2], [2, 2]],
+    gun: [
+      [24, 0],
+      [22, 1], [24, 1],
+      [12, 2], [13, 2], [20, 2], [21, 2], [34, 2], [35, 2],
+      [11, 3], [15, 3], [20, 3], [21, 3], [34, 3], [35, 3],
+      [0, 4], [1, 4], [10, 4], [16, 4], [20, 4], [21, 4],
+      [0, 5], [1, 5], [10, 5], [14, 5], [16, 5], [17, 5], [22, 5], [24, 5],
+      [10, 6], [16, 6], [24, 6],
+      [11, 7], [15, 7],
+      [12, 8], [13, 8]
+    ],
+    pulsar: (() => {
+      const cells = [];
+      [0, 5, 7, 12].forEach((y) => [2, 3, 4, 8, 9, 10].forEach((x) => cells.push([x, y])));
+      [2, 3, 4, 8, 9, 10].forEach((y) => [0, 5, 7, 12].forEach((x) => cells.push([x, y])));
+      return cells;
+    })(),
+    acorn: [[1, 0], [3, 1], [0, 2], [1, 2], [4, 2], [5, 2], [6, 2]],
+    rpent: [[1, 0], [2, 0], [0, 1], [1, 1], [1, 2]]
+  };
+
+  const LIFE_STAMPS = {
+    Digit1: 'glider',
+    Digit2: 'gun',
+    Digit3: 'pulsar',
+    Digit4: 'acorn',
+    Digit5: 'rpent'
+  };
+
+  // decode run-length encoded life (b/o/$/!) into [x, y] cells
+  function parseLifeRle(rle) {
+    if (!rle || rle.length > 200000) return null;
+    const cells = [];
+    let x = 0;
+    let y = 0;
+    let count = '';
+    for (const ch of rle) {
+      if (ch >= '0' && ch <= '9') {
+        count += ch;
+        continue;
+      }
+      const n = count ? parseInt(count, 10) : 1;
+      count = '';
+      if (!Number.isFinite(n) || n <= 0) return null;
+      if (ch === 'b' || ch === 'o') {
+        if (ch === 'o') {
+          for (let i = 0; i < n; i++) cells.push([x + i, y]);
+        }
+        x += n;
+      } else if (ch === '$') {
+        y += n;
+        x = 0;
+      } else if (ch === '!') {
+        break;
+      } else {
+        return null;
+      }
+      if (x > 100000 || y > 100000) return null;
+    }
+    return cells.length ? cells : null;
+  }
+
   function lifeGame(options = {}) {
-    const edit = !!options.edit;
+    const hash = location.hash.replace(/^#/, '');
+    const hashParam = hash ? new URLSearchParams(hash).get('life') : '';
+    const seedCells = hashParam ? parseLifeRle(hashParam) : null;
+    const patternName =
+      options.pattern && LIFE_PATTERNS[options.pattern] ? options.pattern : null;
+    const edit = !!options.edit || !!patternName || !!seedCells;
     if (lifeRunning || matrixRunning || snakeRunning || tetrisRunning || stillAliveRunning || saverOn || smashing) return;
 
     const reduce =
@@ -1879,9 +1950,6 @@
       trail.fill(0);
     }
 
-    // edit mode starts as an empty board you draw before running
-    if (!edit) seed();
-
     let generations = 0;
     let pop = 0;
     let paused = edit;
@@ -1894,7 +1962,128 @@
     let paintValue = 1;
     let lastCell = null;
     let footerHits = [];
-    const STEP_MS = 140;
+    let shareHit = null;
+    let toastText = '';
+    let stepMs = 140;
+
+    function countPop() {
+      let n = 0;
+      for (let i = 0; i < alive.length; i++) n += alive[i];
+      return n;
+    }
+
+    function placeCells(cells, replace) {
+      if (replace) {
+        alive.fill(0);
+        age.fill(0);
+        trail.fill(0);
+      }
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      cells.forEach(([x, y]) => {
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+        minY = Math.min(minY, y);
+        maxY = Math.max(maxY, y);
+      });
+      const w = maxX - minX + 1;
+      const h = maxY - minY + 1;
+      const ox = Math.floor((cols - w) / 2);
+      const oy = Math.floor((rows - h) / 2);
+      cells.forEach(([x, y]) => {
+        const gx = ox + (x - minX);
+        const gy = oy + (y - minY);
+        if (gx < 0 || gx >= cols || gy < 0 || gy >= rows) return;
+        alive[gy * cols + gx] = 1;
+      });
+      pop = countPop();
+      paused = true;
+      dirty = true;
+    }
+
+    function encodeBoard() {
+      let minX = cols;
+      let maxX = -1;
+      let minY = rows;
+      let maxY = -1;
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          if (!alive[y * cols + x]) continue;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+      if (maxX < 0) return '';
+      let out = '';
+      for (let y = minY; y <= maxY; y++) {
+        let run = 0;
+        let value = 0;
+        for (let x = minX; x <= maxX; x++) {
+          const v = alive[y * cols + x];
+          if (v === value) {
+            run++;
+            continue;
+          }
+          if (run) out += (run > 1 ? run : '') + (value ? 'o' : 'b');
+          value = v;
+          run = 1;
+        }
+        if (run) out += (run > 1 ? run : '') + (value ? 'o' : 'b');
+        if (y < maxY) out += '$';
+      }
+      return out + '!';
+    }
+
+    function toast(text) {
+      toastText = text;
+      dirty = true;
+      setTimeout(() => {
+        if (toastText !== text) return;
+        toastText = '';
+        dirty = true;
+      }, 2200);
+    }
+
+    function shareBoard() {
+      const rle = encodeBoard();
+      if (!rle) {
+        toast('nothing to share yet');
+        return;
+      }
+      const url = `${location.origin}${location.pathname}#life=${rle}`;
+      try {
+        // note: `history` is the shell's command history here
+        window.history.replaceState(null, '', `#life=${rle}`);
+      } catch {
+        // the address bar is a nicety, not a requirement
+      }
+      let tried = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          tried = true;
+          navigator.clipboard.writeText(url).then(
+            () => toast('link copied'),
+            () => toast('link in address bar')
+          );
+        }
+      } catch {
+        // fall through
+      }
+      if (!tried) toast('link in address bar');
+    }
+
+    if (patternName) {
+      placeCells(LIFE_PATTERNS[patternName], true);
+    } else if (seedCells) {
+      placeCells(seedCells, true);
+    } else if (!edit) {
+      seed();
+      pop = countPop();
+    }
 
     const canvasPoint = (event) => {
       const rect = canvas.getBoundingClientRect();
@@ -2018,8 +2207,11 @@
       ctx.textAlign = 'left';
 
       const pad = 6;
-      let hud = `life  gen ${generations}  pop ${pop}`;
-      if (edit) hud += paused ? '  paused' : '  running';
+      let hud = coarse
+        ? `gen ${generations}  pop ${pop}`
+        : `life  gen ${generations}  pop ${pop}`;
+      const state = edit ? `${paused ? 'paused' : 'running'} · ${(140 / stepMs).toFixed(1)}x` : '';
+      if (state && !coarse) hud += `  ${state}`;
       const hudW = ctx.measureText(hud).width + pad * 2;
       ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
       ctx.fillRect(10, 8, hudW, fontSize + pad * 2);
@@ -2027,6 +2219,30 @@
       ctx.fillText(hud, 10 + pad, 8 + pad);
 
       footerHits = [];
+      shareHit = null;
+
+      if (edit) {
+        const label = '[ share ]';
+        const w = ctx.measureText(label).width + pad * 2;
+        const h = fontSize + pad * 2;
+        const x = width - 10 - w;
+        shareHit = { x, y: 8, w, h };
+        ctx.fillStyle = 'rgba(99, 102, 241, 0.16)';
+        ctx.fillRect(x, 8, w, h);
+        ctx.fillStyle = '#e9eaff';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, x + w / 2, 8 + pad);
+      }
+
+      if (toastText) {
+        ctx.textAlign = 'center';
+        const tw = ctx.measureText(toastText).width + pad * 2;
+        const ty = 8 + fontSize + pad * 2 + 8;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
+        ctx.fillRect((width - tw) / 2, ty, tw, fontSize + pad * 2);
+        ctx.fillStyle = '#e9eaff';
+        ctx.fillText(toastText, width / 2, ty + pad);
+      }
 
       if (coarse && edit) {
         const labels = paused
@@ -2053,27 +2269,31 @@
         ctx.textAlign = 'center';
         ctx.fillStyle = '#7f86a8';
         ctx.fillText(
-          paused ? 'drag to draw' : 'drag to draw when paused',
+          `${state} · ${paused ? 'drag to draw' : 'pause to draw'}`,
           width / 2,
           by - fontSize - pad
         );
         return;
       }
 
-      ctx.textAlign = 'right';
-      const hint = edit
+      const hints = edit
         ? paused
-          ? 'drag: draw · space: run · c: clear · q: quit'
-          : 'space: pause · q: quit'
-        : coarse
-          ? 'tap: quit'
-          : 'q: quit';
-      const hintW = ctx.measureText(hint).width + pad * 2;
-      const hy = height - 8 - (fontSize + pad * 2);
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
-      ctx.fillRect(width - 10 - hintW, hy, hintW, fontSize + pad * 2);
-      ctx.fillStyle = '#6366f1';
-      ctx.fillText(hint, width - 10 - pad, hy + pad);
+          ? ['drag: draw · 1-5: stamps', 'space: run · n: step · s: share · c: clear · q: quit']
+          : ['+/-: speed · space: pause · q: quit']
+        : [coarse ? 'tap: quit' : 'q: quit'];
+      let hy = height - 8 - (fontSize + pad * 2);
+      hints
+        .slice()
+        .reverse()
+        .forEach((line) => {
+          const hintW = ctx.measureText(line).width + pad * 2;
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+          ctx.fillRect(width - 10 - hintW, hy, hintW, fontSize + pad * 2);
+          ctx.fillStyle = '#6366f1';
+          ctx.textAlign = 'right';
+          ctx.fillText(line, width - 10 - pad, hy + pad);
+          hy -= fontSize + pad * 2 + 2;
+        });
     }
 
     function stop() {
@@ -2110,6 +2330,36 @@
         dirty = true;
         return;
       }
+      if (event.code === 'KeyS' || event.key === 's' || event.key === 'S') {
+        event.preventDefault();
+        shareBoard();
+        return;
+      }
+      if (event.code === 'KeyN' || event.key === 'n' || event.key === 'N') {
+        if (paused) {
+          event.preventDefault();
+          step();
+        }
+        return;
+      }
+      if (event.key === '+' || event.key === '=' || event.code === 'Equal' || event.code === 'NumpadAdd') {
+        event.preventDefault();
+        stepMs = Math.max(40, stepMs - 20);
+        dirty = true;
+        return;
+      }
+      if (event.key === '-' || event.key === '_' || event.code === 'Minus' || event.code === 'NumpadSubtract') {
+        event.preventDefault();
+        stepMs = Math.min(600, stepMs + 20);
+        dirty = true;
+        return;
+      }
+      const stamp = LIFE_STAMPS[event.code];
+      if (stamp && paused) {
+        event.preventDefault();
+        placeCells(LIFE_PATTERNS[stamp], false);
+        return;
+      }
       if (keyC) {
         event.preventDefault();
         clearBoard();
@@ -2124,6 +2374,16 @@
       if (!edit) return;
       event.preventDefault();
       const point = canvasPoint(event);
+      if (
+        shareHit &&
+        point.x >= shareHit.x &&
+        point.x <= shareHit.x + shareHit.w &&
+        point.y >= shareHit.y &&
+        point.y <= shareHit.y + shareHit.h
+      ) {
+        shareBoard();
+        return;
+      }
       const button = footerHits.find(
         (b) =>
           point.x >= b.x &&
@@ -2192,9 +2452,9 @@
         acc = 0;
       } else {
         acc += dt;
-        while (acc >= STEP_MS) {
+        while (acc >= stepMs) {
           step();
-          acc -= STEP_MS;
+          acc -= stepMs;
         }
       }
 
