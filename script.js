@@ -2266,10 +2266,6 @@
             if (t > 0.05) {
               ctx.fillStyle = `rgba(99, 102, 241, ${(t * 0.22).toFixed(2)})`;
               ctx.fillRect(px, py, dot, dot);
-            } else if (edit) {
-              // faint dot grid, like graph paper
-              ctx.fillStyle = 'rgba(99, 102, 241, 0.18)';
-              ctx.fillRect(px + Math.floor(cellPx / 2) - 1, py + Math.floor(cellPx / 2) - 1, 1, 1);
             }
           }
         }
