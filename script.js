@@ -803,21 +803,25 @@
         helpLine('about', '', 'a few words'),
         helpLine('links', '[--cat]', 'links by category'),
         helpLine('cmatrix', '', 'indigo rain'),
-        helpLine('snake', '', 'eat the dots'),
-        helpLine('tetris', '', 'stack the blocks'),
-        helpLine('life', '', 'conway\'s game of life'),
         helpLine('clear', '', 'clear the screen'),
         helpLine('date', '', 'current time'),
         helpLine('help', '[-a]', 'this list...?')
       ];
 
+      const games = [
+        '<span class="dim">games</span>',
+        helpLine('snake', '', 'eat the dots'),
+        helpLine('tetris', '', 'stack the blocks'),
+        helpLine('life', '', 'conway\'s game of life')
+      ];
+
       // one row is taken by the prompt line itself
       const available = Math.max(3, maxRows - 1);
-      const spaced = [...filesystem, '', ...general, ...hint];
-      const tight = [...filesystem, '', ...general];
-      const minimal = [...filesystem, ...general];
+      const spaced = [...filesystem, '', ...general, '', ...games, ...hint];
+      const tight = [...filesystem, '', ...general, '', ...games];
+      const minimal = [...filesystem, ...general, ...games];
       const layouts = [
-        [...filesystem, '', ...general, '', ...hint],
+        [...filesystem, '', ...general, '', ...games, '', ...hint],
         spaced,
         tight,
         minimal
