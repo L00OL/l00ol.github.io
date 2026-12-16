@@ -3495,7 +3495,7 @@
         minY = Math.min(minY, y);
         maxY = Math.max(maxY, y);
       }));
-      return { minX, minY, maxY };
+      return { minX, maxX, minY, maxY };
     }
 
     function overlayRow(text) {
@@ -3511,7 +3511,7 @@
       for (let y = bounds.minY; y <= bounds.maxY; y++) {
         let html = '';
         let len = 0;
-        for (let x = 0; x < BASE[nextType][y].length; x++) {
+        for (let x = bounds.minX; x <= bounds.maxX; x++) {
           if (BASE[nextType][y][x]) {
             html += `<span style="background:${COLORS[nextType]};box-shadow:inset 0 2px 0 rgba(255,255,255,0.18),inset 0 0 0 1px rgba(0,0,0,0.6)">  </span>`;
           } else {
@@ -3519,7 +3519,7 @@
           }
           len += 2;
         }
-        out.push({ html: html.trimEnd(), len });
+        out.push({ html, len });
       }
       return out;
     }
