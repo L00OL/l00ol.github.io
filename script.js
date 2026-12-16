@@ -6,10 +6,27 @@
   const promptLabel = document.querySelector('.prompt');
   const fade = document.getElementById('fade');
 
+  const lightScheme =
+    window.matchMedia && window.matchMedia('(prefers-color-scheme: light)');
+  if (lightScheme && lightScheme.matches) {
+    const shell = document.querySelector('.terminal');
+    if (shell) shell.inert = true;
+  }
+
   const HOME = '/home/lol';
   const ROW_HEIGHT = 16.8;
   const MAX_BUFFER = 4000;
   const START = Date.now();
+  const CANONICAL_ORIGIN = 'https://l00ol.github.io';
+  const SCRIPT_BASE = (() => {
+    try {
+      const url = (document.currentScript && document.currentScript.src) || window.location.href;
+      return new URL('.', url).href;
+    } catch {
+      return window.location.href;
+    }
+  })();
+  const assetUrl = (path) => new URL(path, SCRIPT_BASE).href;
 
   const ART = [
     '  ╦   ╔═╗ ╔═╗ ╔═╗ ╦',
@@ -342,7 +359,14 @@
 // helpers
 
   const esc = (text) =>
-    String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 
   const link = (href, label) =>
     `<a href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`;
@@ -355,7 +379,7 @@
   function source(path) {
     return async () => {
       try {
-        const response = await fetch(path, { cache: 'no-store' });
+        const response = await fetch(assetUrl(path), { cache: 'no-store' });
         if (!response.ok) return null;
         return await response.text();
       } catch {
@@ -368,10 +392,14 @@
     return async () => `binary file — ${note}`;
   }
 
+  function currentOrigin() {
+    const origin = window.location && window.location.origin;
+    return origin && origin !== 'null' ? origin : CANONICAL_ORIGIN;
+  }
+
   function shareUrl(command) {
     const where = window.location || {};
-    const origin =
-      where.origin && where.origin !== 'null' ? where.origin : 'https://zerozero.lol';
+    const origin = currentOrigin();
     const path = where.pathname || '/';
     return `${origin}${path}#${encodeURIComponent(command)}`;
   }
@@ -441,9 +469,8 @@
     if (path === '/') return FS;
     let node = FS;
     for (const part of path.split('/').filter(Boolean)) {
-      if (!isDir(node)) return null;
+      if (!isDir(node) || !hasOwn(node, part)) return null;
       node = node[part];
-      if (node === undefined) return null;
     }
     return node;
   }
@@ -500,6 +527,19 @@
   let tetrisRunning = false;
   let lifeRunning = false;
   let konami = [];
+
+  function modalRunning() {
+    return (
+      matrixRunning ||
+      snakeRunning ||
+      tetrisRunning ||
+      lifeRunning ||
+      stillAliveRunning ||
+      saverOn ||
+      smashing ||
+      !!yesTimer
+    );
+  }
 
   function probeCharWidth() {
     const probe = document.createElement('span');
@@ -712,7 +752,7 @@
 // commands
 
   function yesFlood(payload) {
-    if (yesTimer || matrixRunning || snakeRunning || tetrisRunning || lifeRunning || smashing) return;
+    if (busy || modalRunning()) return;
 
     busy = true;
     input.disabled = true;
@@ -809,11 +849,12 @@
         ? args.find((arg) => !arg.startsWith('-'))?.toLowerCase()
         : null;
 
-      if (topic && topics[topic]) {
+      if (topic && hasOwn(topics, topic)) {
         return topics[topic].map((line) => line ? msg(line) : '');
       }
 
-      const flagged = Array.isArray(args) && args.some((a) => a.startsWith('-'));
+      const flagged =
+        Array.isArray(args) && args.some((a) => a === '-a' || a === '--all');
 
       if (flagged) {
         return [
@@ -991,7 +1032,12 @@
     grep(args) {
       if (args.length < 2) return [msg('grep: missing operand')];
 
-      const pattern = new RegExp(args[0]);
+      let pattern;
+      try {
+        pattern = new RegExp(args[0]);
+      } catch {
+        return [msg(`grep: ${args[0]}: invalid regular expression`)];
+      }
       const target = resolvePath(args[1]);
       const node = lookup(target);
 
@@ -1106,7 +1152,8 @@
         '',
         '  <span class="a">host</span>    zerozero.lol',
         '  <span class="a">user</span>    lol',
-        `  <span class="a">shell</span>   ${esc(browserName())}`,
+        '  <span class="a">shell</span>   sh',
+        `  <span class="a">browser</span> ${esc(browserName())}`,
         `  <span class="a">uptime</span>  ${uptime()}`,
         '  <span class="a">term</span>    xterm-256color',
         '  <span class="a">theme</span>   black-indigo',
@@ -1201,7 +1248,7 @@
         key = flag.slice(2).toLowerCase();
       } else if (flag.startsWith('-')) {
         const short = flag.slice(1).toLowerCase();
-        key = short.length === 1 ? LINK_SHORT[short] : undefined;
+        key = short.length === 1 && hasOwn(LINK_SHORT, short) ? LINK_SHORT[short] : undefined;
         if (!key) return [msg(`links: unrecognized option '${flag}'`), hint];
       } else {
         return [msg(`links: unrecognized argument '${flag}'`), hint];
@@ -1211,7 +1258,7 @@
         return Object.keys(LINKS).flatMap((name) => linkRows(name));
       }
 
-      if (!key || !LINKS[key]) {
+      if (!key || !hasOwn(LINKS, key)) {
         return [msg(`links: unrecognized option '${flag}'`), hint];
       }
 
@@ -1267,7 +1314,9 @@
     life(args) {
       const list = Array.isArray(args) ? args : [];
       const edit = list.some((a) => a === '-e' || a === '--edit');
-      const named = list.find((a) => !a.startsWith('-') && LIFE_PATTERNS[a.toLowerCase()]);
+      const named = list.find(
+        (a) => !a.startsWith('-') && hasOwn(LIFE_PATTERNS, a.toLowerCase())
+      );
       lifeGame({ edit, pattern: named ? named.toLowerCase() : null });
       return [];
     },
@@ -1328,7 +1377,7 @@
 
   function execute(raw, silent) {
     const value = raw.trim();
-    if (!value || busy) return;
+    if (!value || busy || modalRunning()) return;
 
     if (!silent) {
       write(`<span class="p">${promptText()}</span>${esc(value)}`);
@@ -1340,7 +1389,7 @@
     }
 
     const [name, ...args] = tokenize(value);
-    const command = COMMANDS[name.toLowerCase()];
+    const command = hasOwn(COMMANDS, name.toLowerCase()) ? COMMANDS[name.toLowerCase()] : null;
 
     if (!command) {
       write(msg(`sh: ${name}: command not found`));
@@ -1355,12 +1404,25 @@
       return;
     }
 
-    const output = command(args);
+    let output;
+    try {
+      output = command(args);
+    } catch {
+      write(msg(`sh: ${name}: command failed`));
+      return;
+    }
 
     if (output && typeof output.then === 'function') {
-      output.then((lines) => {
-        if (lines) write(lines);
-      });
+      busy = true;
+      output
+        .then((lines) => {
+          busy = false;
+          if (lines) write(lines);
+        })
+        .catch(() => {
+          busy = false;
+          write(msg(`sh: ${name}: command failed`));
+        });
     } else if (output) {
       write(output);
     }
@@ -1444,6 +1506,13 @@
   }
 
   async function nuke() {
+    const reduce =
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) {
+      write(msg('rm: animation disabled (prefers-reduced-motion)'));
+      return;
+    }
+
     busy = true;
     input.disabled = true;
     input.blur();
@@ -1512,7 +1581,7 @@
   let smashing = false;
 
   async function smashWindow() {
-    if (smashing || busy || tetrisRunning || lifeRunning) return;
+    if (busy || modalRunning()) return;
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1749,7 +1818,7 @@
 // cmatrix
 
   function matrixRain() {
-    if (matrixRunning || tetrisRunning || lifeRunning) return;
+    if (busy || modalRunning()) return;
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1768,8 +1837,9 @@
 
     const ctx = canvas.getContext('2d');
     const dpr = window.devicePixelRatio || 1;
+    const titlebarH = 34;
     const width = terminal.clientWidth;
-    const height = terminal.clientHeight;
+    const height = terminal.clientHeight - titlebarH;
 
     canvas.width = width * dpr;
     canvas.height = height * dpr;
@@ -1820,11 +1890,17 @@
       input.disabled = false;
 
       window.removeEventListener('keydown', onStopKey);
-      window.removeEventListener('resize', stop);
+      window.removeEventListener('resize', stopResize);
       terminal.removeEventListener('pointerdown', stop);
 
       setTimeout(() => input.focus(), 0);
       matrixRunning = false;
+    }
+
+    function stopResize() {
+      const t = document.querySelector('.terminal');
+      if (t && Math.abs(t.clientWidth - width) <= 1 && Math.abs(t.clientHeight - titlebarH - height) <= 1) return;
+      stop();
     }
 
     function onStopKey(event) {
@@ -1877,11 +1953,7 @@
     }
 
     window.addEventListener('keydown', onStopKey);
-    window.addEventListener('resize', () => {
-      const t = document.querySelector('.terminal');
-      if (t && Math.abs(t.clientWidth - width) <= 1 && Math.abs(t.clientHeight - height) <= 1) return;
-      stop();
-    });
+    window.addEventListener('resize', stopResize);
     if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
       terminal.addEventListener('pointerdown', stop);
     }
@@ -1961,9 +2033,9 @@
     const hashParam = hash ? new URLSearchParams(hash).get('life') : '';
     const seedCells = hashParam ? parseLifeRle(hashParam) : null;
     const patternName =
-      options.pattern && LIFE_PATTERNS[options.pattern] ? options.pattern : null;
+      options.pattern && hasOwn(LIFE_PATTERNS, options.pattern) ? options.pattern : null;
     const edit = !!options.edit || !!patternName || !!seedCells;
-    if (lifeRunning || matrixRunning || snakeRunning || tetrisRunning || stillAliveRunning || saverOn || smashing) return;
+    if (busy || modalRunning()) return;
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2439,7 +2511,7 @@
         }
         return;
       }
-      const stamp = LIFE_STAMPS[event.code];
+      const stamp = hasOwn(LIFE_STAMPS, event.code) ? LIFE_STAMPS[event.code] : null;
       if (stamp && paused) {
         event.preventDefault();
         placeCells(LIFE_PATTERNS[stamp], false);
@@ -3403,25 +3475,24 @@
   let stillAliveSource = null;
   let stillAliveSongPromise = null;
 
-  // the real recording, fetched once
+  // the real recording, fetched once; decode per audio context
   function loadStillAliveSong(ctx) {
     if (!stillAliveSongPromise) {
-      stillAliveSongPromise = fetch('still-alive.mp3')
+      stillAliveSongPromise = fetch(assetUrl('still-alive.mp3'))
         .then((r) => {
           if (!r.ok) throw new Error('song');
           return r.arrayBuffer();
         })
-        .then((ab) => ctx.decodeAudioData(ab))
         .catch((e) => {
           stillAliveSongPromise = null;
           throw e;
         });
     }
-    return stillAliveSongPromise;
+    return stillAliveSongPromise.then((ab) => ctx.decodeAudioData(ab.slice(0)));
   }
 
   function stillAlive() {
-    if (stillAliveRunning || matrixRunning || snakeRunning || tetrisRunning || lifeRunning || smashing || saverOn) return;
+    if (busy || modalRunning()) return;
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -3505,10 +3576,11 @@
     let endingStart = -1;
     let offTimer = 0;
     let offOverlay = null;
+    let useWallClock = false;
 
     // text waits out the output latency so it lands when the sound does
     const nowMs = () =>
-      stillAliveAudio
+      stillAliveAudio && !useWallClock
         ? (stillAliveAudio.currentTime - audioT0) * 1000 - outLagMs
         : performance.now() - wallT0;
 
@@ -3608,7 +3680,7 @@
         }
       };
 
-      if (stillAliveAudio && !reduce) {
+      if (stillAliveAudio && !reduce && !useWallClock) {
         loadStillAliveSong(stillAliveAudio)
           .then((buffer) => {
             if (!stillAliveRunning) return;
@@ -3637,15 +3709,35 @@
       }
     };
 
+    let started = false;
+    const startOnce = () => {
+      if (started || !stillAliveRunning) return;
+      started = true;
+      startEverything();
+    };
+
     if (stillAliveAudio) {
       if (stillAliveAudio.state === 'running') {
-        startEverything();
+        startOnce();
       } else {
-        stillAliveAudio.addEventListener('statechange', startEverything, { once: true });
-        try { stillAliveAudio.resume(); } catch {}
+        const proceed = () => {
+          if (stillAliveAudio && stillAliveAudio.state === 'running') startOnce();
+        };
+        stillAliveAudio.addEventListener('statechange', proceed);
+        let resumed = null;
+        try { resumed = stillAliveAudio.resume(); } catch {}
+        if (resumed && typeof resumed.then === 'function') {
+          resumed.then(proceed, () => {});
+        }
+        // autoplay blocked: still run the show silently instead of getting stuck
+        setTimeout(() => {
+          if (started || !stillAliveRunning) return;
+          useWallClock = true;
+          startOnce();
+        }, 350);
       }
     } else {
-      startEverything();
+      startOnce();
     }
 
     // mirror of screenOn(): window fades out while the beam collapses
@@ -3729,7 +3821,7 @@
 // snake
 
   function snakeGame() {
-    if (snakeRunning || matrixRunning || tetrisRunning || lifeRunning) return;
+    if (busy || modalRunning()) return;
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -3891,9 +3983,15 @@
       input.disabled = false;
 
       window.removeEventListener('keydown', onKey);
-      window.removeEventListener('resize', stop);
+      window.removeEventListener('resize', stopResize);
 
       setTimeout(() => input.focus(), 0);
+    }
+
+    function stopResize() {
+      const t = document.querySelector('.terminal');
+      if (t && Math.abs(t.clientWidth - width) <= 1 && Math.abs(t.clientHeight - titlebarH - bottomH - height) <= 1) return;
+      stop();
     }
 
     function onKey(event) {
@@ -3944,19 +4042,18 @@
 
       while (lag >= currentDelay) {
         update();
+        if (!snakeRunning) return;
         lag -= currentDelay;
       }
 
+      if (!snakeRunning) return;
       draw();
+      if (!snakeRunning) return;
       frame = requestAnimationFrame(loop);
     }
 
     window.addEventListener('keydown', onKey);
-    window.addEventListener('resize', () => {
-      const t = document.querySelector('.terminal');
-      if (t && Math.abs(t.clientWidth - width) <= 1 && Math.abs(t.clientHeight - (height + titlebarH + bottomH)) <= 1) return;
-      stop();
-    });
+    window.addEventListener('resize', stopResize);
 
     let touchStartX = 0;
     let touchStartY = 0;
@@ -3995,7 +4092,7 @@
 // tetris
 
   function tetrisGame() {
-    if (tetrisRunning || snakeRunning || matrixRunning || lifeRunning || stillAliveRunning || saverOn || smashing) return;
+    if (busy || modalRunning()) return;
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -4234,7 +4331,7 @@
 
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('resize', stopResize);
+      window.removeEventListener('resize', onResize);
 
       if (over) write(msg(`tetris: game over — score ${score}`));
       setTimeout(() => input.focus(), 0);
@@ -4242,6 +4339,12 @@
 
     function stopResize() {
       stop(false);
+    }
+
+    function onResize() {
+      const t = document.querySelector('.terminal');
+      if (t && Math.abs(t.clientWidth - startW) <= 1 && Math.abs(t.clientHeight - startH) <= 1) return;
+      stopResize();
     }
 
     const border = (text) => `<span class="tk-b">${text}</span>`;
@@ -4673,11 +4776,7 @@
     const startH = terminalEl.clientHeight;
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('resize', () => {
-      const t = document.querySelector('.terminal');
-      if (t && Math.abs(t.clientWidth - startW) <= 1 && Math.abs(t.clientHeight - startH) <= 1) return;
-      stopResize();
-    });
+    window.addEventListener('resize', onResize);
 
     spawnPiece();
     render();
@@ -4693,7 +4792,10 @@
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    if (reduce) return;
+    if (reduce) {
+      write(msg('crt: animation disabled (prefers-reduced-motion)'));
+      return;
+    }
 
     const terminal = document.querySelector('.terminal');
     const old = document.getElementById('crt');
@@ -4840,7 +4942,7 @@
   }
 
   function startScreensaver() {
-    if (saverOn || snakeRunning || matrixRunning || tetrisRunning || lifeRunning || smashing || busy || stillAliveRunning) return false;
+    if (busy || modalRunning()) return false;
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -5024,13 +5126,11 @@
 
 // narrator — the terminal comments on what you're doing
 
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && !stillAliveRunning) {
-      // no "you're back" — just return to the prompt
-    }
-  });
-
   window.addEventListener('contextmenu', (event) => {
+    const target = event.target;
+    const onLink = target && target.closest && target.closest('a');
+    const selection = window.getSelection && window.getSelection();
+    if (onLink || (selection && selection.toString())) return;
     event.preventDefault();
     if (!stillAliveRunning) write(msg('that won\'t do anything.'));
   }, true);
@@ -5197,11 +5297,7 @@
     if (window.__zerozero_is_404) {
       const trimmed = value.trim();
       if (trimmed) {
-        const origin =
-          window.location.origin && window.location.origin !== 'null'
-            ? window.location.origin
-            : 'https://l00ol.github.io';
-        window.location.replace(`${origin}/#${encodeURIComponent(trimmed)}`);
+        window.location.replace(`${currentOrigin()}/#${encodeURIComponent(trimmed)}`);
       }
       return;
     }
@@ -5801,8 +5897,8 @@
   // persistent storage: welcome back on repeat visits
   let welcomeBack = false;
   try {
-    const stored = localStorage.getItem('zerozero.visits');
-    const visits = stored ? parseInt(stored, 10) + 1 : 1;
+    const stored = parseInt(localStorage.getItem('zerozero.visits') || '0', 10);
+    const visits = (Number.isFinite(stored) && stored > 0 ? stored : 0) + 1;
     localStorage.setItem('zerozero.visits', String(visits));
     welcomeBack = visits > 1;
   } catch {
@@ -5895,7 +5991,7 @@
       battery.addEventListener('levelchange', batteryCheck);
       battery.addEventListener('chargingchange', batteryCheck);
       batteryCheck();
-    });
+    }).catch(() => {});
   }
 
 // printing: silent — only the art reaches the paper

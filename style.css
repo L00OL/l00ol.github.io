@@ -6,7 +6,7 @@
   --line: #1c1c1c;
   --accent: #6366f1;
   --font: 14px;
---font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 
 * {
@@ -28,7 +28,7 @@ body {
   overflow: hidden;
   background: var(--bg);
   color: var(--fg);
-  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  font-family: var(--font-family);
   font-size: var(--font);
 }
 
@@ -132,7 +132,7 @@ body {
   position: absolute;
   top: 34px;
   right: 0;
-  bottom: 1lh;
+  bottom: 0;
   left: 0;
   z-index: 5;
   display: block;
@@ -190,23 +190,9 @@ body {
   color: #6366f1;
 }
 
-.tetris-text .tk-e0 {
-  color: rgba(99, 102, 241, 0.28);
-}
-
-.tetris-text .tk-e1 {
-  color: rgba(99, 102, 241, 0.13);
-}
-
 .tetris-text .tk-flash {
   color: #e9eaff;
   font-weight: 700;
-}
-
-.tetris-text .tk-btn {
-  color: #e9eaff;
-  background: rgba(99, 102, 241, 0.16);
-  cursor: pointer;
 }
 
 .tetris-controls {
@@ -389,13 +375,6 @@ body {
   border-top: 1px solid var(--line);
 }
 
-.separator {
-  flex: 0 0 auto;
-  height: 1px;
-  background: var(--line);
-  margin: 8px 18px 0;
-}
-
 .prompt {
   flex: 0 0 auto;
   color: var(--accent);
@@ -432,24 +411,6 @@ body {
 
 .row a:hover {
   text-decoration: underline;
-}
-
-.ghost {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.ghost a {
-  color: var(--accent);
-  text-decoration: none;
-}
-
-.ghost a:hover {
-  text-decoration: underline;
-}
-
-#nope {
-  cursor: pointer;
 }
 
 ::selection {
@@ -691,6 +652,18 @@ body {
   }
 
   .terminal.crt-in > :not(.crt) {
+    animation: none;
+  }
+
+  .fade,
+  .dvd-saver,
+  .dvd-logo {
+    transition: none;
+  }
+
+  .terminal.crt-out > :not(.crt-off-overlay),
+  .crt-off-overlay,
+  .crt-beam-off {
     animation: none;
   }
 
