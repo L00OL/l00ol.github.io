@@ -6,6 +6,7 @@
   --line: #1c1c1c;
   --accent: #6366f1;
   --font: 14px;
+--font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 
 * {
@@ -121,7 +122,7 @@ body {
   min-height: 0;
   overflow: hidden;
   padding: 14px 18px 4px;
-  font-size: var(--font);
+  font: var(--font) var(--font-family);
   /* real terminal cell height: the font's own line spacing */
   line-height: normal;
   touch-action: none;

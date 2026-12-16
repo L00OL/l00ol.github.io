@@ -2287,11 +2287,12 @@
       footerHits = [];
       shareHit = null;
 
+      // share button only in edit mode; never overlaps the HUD
       if (edit) {
         const label = '[ share ]';
         const w = ctx.measureText(label).width + pad * 2;
         const h = fontSize + pad * 2;
-        const x = width - 10 - w;
+        const x = Math.max(10 + hudW + 12, width - 10 - w);
         shareHit = { x, y: 8, w, h };
         ctx.fillStyle = 'rgba(99, 102, 241, 0.16)';
         ctx.fillRect(x, 8, w, h);
@@ -2310,6 +2311,7 @@
         ctx.fillText(toastText, width / 2, ty + pad);
       }
 
+      // bottom layer is the same for both modes; only the hint text differs
       if (coarse && edit) {
         const labels = paused
           ? [['[ run ]', 'run'], ['[ clear ]', 'clear'], ['[ quit ]', 'quit']]
@@ -2339,27 +2341,26 @@
           width / 2,
           by - fontSize - pad
         );
-        return;
+      } else {
+        const hints = edit
+          ? paused
+            ? ['drag: draw · 1-5: stamps', 'space: run · n: step · s: share · c: clear · q: quit']
+            : ['+/-: speed · space: pause · q: quit']
+          : [coarse ? 'tap: quit' : 'q: quit'];
+        let hy = height - 8 - (fontSize + pad * 2);
+        hints
+          .slice()
+          .reverse()
+          .forEach((line) => {
+            const hintW = ctx.measureText(line).width + pad * 2;
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+            ctx.fillRect(width - 10 - hintW, hy, hintW, fontSize + pad * 2);
+            ctx.fillStyle = '#6366f1';
+            ctx.textAlign = 'right';
+            ctx.fillText(line, width - 10 - pad, hy + pad);
+            hy -= fontSize + pad * 2 + 2;
+          });
       }
-
-      const hints = edit
-        ? paused
-          ? ['drag: draw · 1-5: stamps', 'space: run · n: step · s: share · c: clear · q: quit']
-          : ['+/-: speed · space: pause · q: quit']
-        : [coarse ? 'tap: quit' : 'q: quit'];
-      let hy = height - 8 - (fontSize + pad * 2);
-      hints
-        .slice()
-        .reverse()
-        .forEach((line) => {
-          const hintW = ctx.measureText(line).width + pad * 2;
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
-          ctx.fillRect(width - 10 - hintW, hy, hintW, fontSize + pad * 2);
-          ctx.fillStyle = '#6366f1';
-          ctx.textAlign = 'right';
-          ctx.fillText(line, width - 10 - pad, hy + pad);
-          hy -= fontSize + pad * 2 + 2;
-        });
     }
 
     function stop() {
@@ -4616,7 +4617,8 @@
           lockTimer = 0;
           lockResets = 0;
           fallAcc += dt;
-          while (fallAcc >= interval && current && !grounded()) {
+          // one cell per frame max so holding down drops fast but never teleports
+          if (fallAcc >= interval && current && !grounded()) {
             current.y++;
             if (heldDown) score++;
             fallAcc -= interval;
@@ -4989,7 +4991,7 @@
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && !stillAliveRunning) {
-      write(msg('you\'re back.'));
+      // no "you're back" — just return to the prompt
     }
   });
 
@@ -5761,6 +5763,17 @@
   drawBackdrop();
   syncPrompt();
 
+  // persistent storage: welcome back on repeat visits
+  let welcomeBack = false;
+  try {
+    const stored = localStorage.getItem('zerozero.visits');
+    const visits = stored ? parseInt(stored, 10) + 1 : 1;
+    localStorage.setItem('zerozero.visits', String(visits));
+    welcomeBack = visits > 1;
+  } catch {
+    // localStorage unavailable: treat as first visit
+  }
+
   const initialCommand = hashCommand();
   const eggLines = bootEggs();
 
@@ -5769,7 +5782,9 @@
     const plain = eggLines.map((l) => l.replace(/<[^>]+>/g, ''));
     const origTitle = titleEl.textContent;
     titleEl.textContent = plain.join(', ');
-    setTimeout(() => { titleEl.textContent = origTitle; }, 8000);
+    setTimeout(() => { titleEl.textContent = welcomeBack ? 'welcome back.' : origTitle; }, 8000);
+  } else if (welcomeBack && titleEl) {
+    titleEl.textContent = 'welcome back.';
   }
 
   if (window.__zerozero_is_404) {
