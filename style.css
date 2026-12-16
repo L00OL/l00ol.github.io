@@ -758,3 +758,14 @@ html.caps-lock {
     margin-top: 10vh;
   }
 }
+
+/* Keep game surfaces from selecting text or opening iOS text callouts. */
+.snake-screen,
+.life-screen,
+.tetris-screen,
+.tetris-text,
+.tetris-controls {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}

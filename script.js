@@ -380,6 +380,9 @@
     const raw = (window.location && window.location.hash) || '';
     if (!raw || raw === '#') return '';
 
+    // Shared Game of Life boards use the hash as board data, not a command.
+    if (raw.startsWith('#life=')) return 'life';
+
     try {
       return decodeURIComponent(raw.slice(1)).trim();
     } catch {
@@ -744,6 +747,72 @@
 
   const COMMANDS = {
     help(args) {
+      const topics = {
+        help: ['usage: help [command]', 'show command help; use help -a for the other list'],
+        ls: ['usage: ls [-a] [dir]', '-a includes hidden files'],
+        cd: ['usage: cd [dir]', 'change directory; defaults to ~'],
+        pwd: ['usage: pwd', 'print the current directory'],
+        cat: ['usage: cat <file> [...]', 'print one or more files'],
+        grep: ['usage: grep <pattern> <file>', 'search a file using a regular expression'],
+        find: ['usage: find [-a] [-name pattern] [dir] [pattern]', '-a includes hidden files; patterns support globs'],
+        tree: ['usage: tree [dir]', 'display a directory tree'],
+        fastfetch: ['usage: fastfetch', 'display system information'],
+        share: ['usage: share [command]', 'create a link that runs a command when opened; defaults to the previous command'],
+        about: ['usage: about', 'display information about this site'],
+        links: ['usage: links [--category | -short | --all]', 'show links; run links alone to list categories'],
+        cmatrix: ['usage: cmatrix', 'start the Matrix screensaver; press q or Esc to stop'],
+        matrix: ['usage: matrix', 'alias of cmatrix'],
+        clear: ['usage: clear', 'clear terminal output'],
+        date: ['usage: date', 'display the current date and time'],
+        snake: ['usage: snake', 'start Snake; use arrow keys or WASD; q or Esc to quit'],
+        tetris: ['usage: tetris', 'start Tetris; use arrow keys; q or Esc to quit'],
+        life: [
+          'usage: life [-e] [pattern]',
+          '',
+          "Conway's Game of Life.",
+          '',
+          'options:',
+          '  -e, --edit    start with an editable board',
+          '',
+          'patterns:',
+          '  glider  gun  pulsar  acorn  rpent',
+          '',
+          'controls (edit mode):',
+          '  drag          draw or erase cells',
+          '  1-5           place patterns',
+          '  space         run / pause',
+          '  n             advance one generation',
+          '  +/-           change speed',
+          '  s             share the board',
+          '  c             clear the board',
+          '  q / esc       quit',
+          '',
+          'examples:',
+          '  life',
+          '  life -e',
+          '  life gun'
+        ],
+        sudo: ['usage: sudo <command>', 'try: sudo make me a sandwich'],
+        '42': ['usage: 42', 'the answer to life, the universe, and everything'],
+        lol: ['usage: lol', "what's funny"],
+        bruh: ['usage: bruh', 'i know'],
+        owo: ['usage: owo', 'no'],
+        yes: ['usage: yes', 'repeat until interrupted with Esc or Ctrl+C'],
+        dvd: ['usage: dvd', 'start the DVD screensaver; press q or Esc to stop'],
+        break: ['usage: break', 'shatter the terminal window'],
+        crt: ['usage: crt', 'play the CRT power-on animation'],
+        stillalive: ['usage: stillalive', 'display Still Alive'],
+        reboot: ['usage: reboot', 'reload the page']
+      };
+
+      const topic = Array.isArray(args)
+        ? args.find((arg) => !arg.startsWith('-'))?.toLowerCase()
+        : null;
+
+      if (topic && topics[topic]) {
+        return topics[topic].map((line) => line ? msg(line) : '');
+      }
+
       const flagged = Array.isArray(args) && args.some((a) => a.startsWith('-'));
 
       if (flagged) {
@@ -785,7 +854,6 @@
             ];
 
       const filesystem = [
-        '',
         '<span class="dim">filesystem</span>',
         helpLine('ls', '[-a]', 'list files'),
         helpLine('cd', '<dir>', 'change directory'),
@@ -2208,11 +2276,8 @@
       ctx.textAlign = 'left';
 
       const pad = 6;
-      let hud = coarse
-        ? `gen ${generations}  pop ${pop}`
-        : `life  gen ${generations}  pop ${pop}`;
-      const state = edit ? `${paused ? 'paused' : 'running'} · ${(140 / stepMs).toFixed(1)}x` : '';
-      if (state && !coarse) hud += `  ${state}`;
+      const state = `${paused ? 'paused' : 'running'} · ${(140 / stepMs).toFixed(1)}x`;
+      const hud = `life  gen ${generations}  pop ${pop}  ${state}`;
       const hudW = ctx.measureText(hud).width + pad * 2;
       ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
       ctx.fillRect(10, 8, hudW, fontSize + pad * 2);
