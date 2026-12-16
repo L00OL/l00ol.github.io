@@ -86,6 +86,8 @@
   let footerHits = [];
   let shareArmed = false;
   let drag = null;
+  const pointers = new Map();
+  let pinch = null;
   let previewWorker = null;
   let previewBroken = false;
   let previewGen = 0;
@@ -777,6 +779,103 @@
     }
   }
 
+  function pinchPairs() {
+    return [...pointers.entries()].slice(0, 2);
+  }
+
+  function pinchDistance(pairs) {
+    const [a, b] = pairs;
+    return Math.max(1, Math.hypot(a[1].x - b[1].x, a[1].y - b[1].y));
+  }
+
+  function pinchMid(pairs) {
+    const [a, b] = pairs;
+    return { x: (a[1].x + b[1].x) / 2, y: (a[1].y + b[1].y) / 2 };
+  }
+
+  function beginPinch() {
+    const pairs = pinchPairs();
+    if (pairs.length < 2) return;
+    pinch = {
+      startDist: pinchDistance(pairs),
+      startMid: pinchMid(pairs),
+      startView: { x: view.x, y: view.y, zoom: view.zoom },
+      moved: false
+    };
+    drag = null;
+    for (const id of pointers.keys()) {
+      try { canvas.setPointerCapture(id); } catch {}
+    }
+  }
+
+  function updatePinch() {
+    const pairs = pinchPairs();
+    if (pairs.length < 2) return;
+    const a = pairs[0][1];
+    const b = pairs[1][1];
+    const distNow = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+    const mid = pinchMid(pairs);
+    const span = currentSpan();
+    const aspect = height / Math.max(1, width);
+    const nx = pinch.startMid.x / width - 0.5;
+    const ny = 0.5 - pinch.startMid.y / height;
+    const wx = pinch.startView.x + nx * span;
+    const wy = pinch.startView.y + ny * span * aspect;
+    view.zoom = clamp(pinch.startView.zoom * (distNow / pinch.startDist), MIN_ZOOM, MAX_ZOOM);
+    const newSpan = currentSpan();
+    view.x = clamp(wx - nx * newSpan, -4, 4);
+    view.y = clamp(wy - ny * newSpan * aspect, -4, 4);
+    const dx = mid.x - pinch.startMid.x;
+    const dy = mid.y - pinch.startMid.y;
+    view.x = clamp(view.x - dx * newSpan / width, -4, 4);
+    view.y = clamp(view.y + dy * newSpan / width, -4, 4);
+    if (Math.abs(dx) + Math.abs(dy) > 2 || Math.abs(distNow - pinch.startDist) > 2) pinch.moved = true;
+    requestPreview();
+    scheduleCommit(220);
+  }
+
+  function onPointerEnd(event) {
+    if (!pointers.has(event.pointerId)) return;
+    pointers.delete(event.pointerId);
+    try {
+      if (canvas.hasPointerCapture && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    } catch {}
+    if (pinch) {
+      if (pointers.size >= 2) {
+        beginPinch();
+        return;
+      }
+      const moved = pinch.moved;
+      pinch = null;
+      if (pointers.size === 1) {
+        const [id, point] = [...pointers.entries()][0];
+        clearTimeout(commitTimer);
+        commitTimer = 0;
+        drag = {
+          id,
+          startX: point.x,
+          startY: point.y,
+          x: view.x,
+          y: view.y,
+          moved
+        };
+        try { canvas.setPointerCapture(id); } catch {}
+        return;
+      }
+      drag = null;
+      if (moved) commitRender();
+      else {
+        clearTimeout(commitTimer);
+        commitTimer = 0;
+        interacting = false;
+      }
+      return;
+    }
+    if (drag && event.pointerId === drag.id) endDrag(event);
+  }
+
   function onResizeNow() {
     if (!running || !terminal) return;
     const nextW = Math.max(1, terminal.clientWidth);
@@ -819,6 +918,8 @@
     toastTimer = 0;
     toastText = '';
     drag = null;
+    pointers.clear();
+    pinch = null;
     shareArmed = false;
     interacting = false;
     clearTimeout(commitTimer);
@@ -936,13 +1037,25 @@
       }
       event.preventDefault();
       beginInteraction();
-      startDrag(event, point);
+      pointers.set(event.pointerId, point);
+      try { canvas.setPointerCapture(event.pointerId); } catch {}
+      if (pointers.size === 1) {
+        startDrag(event, point);
+      } else if (pointers.size === 2) {
+        beginPinch();
+      }
     }));
 
     cleanups.push(listenerOn(canvas, 'pointermove', (event) => {
-      if (!drag || event.pointerId !== drag.id) return;
-      event.preventDefault();
+      if (!pointers.has(event.pointerId)) return;
       const point = canvasPoint(event);
+      pointers.set(event.pointerId, point);
+      event.preventDefault();
+      if (pinch && pointers.size >= 2) {
+        updatePinch();
+        return;
+      }
+      if (!drag || event.pointerId !== drag.id) return;
       const dx = point.x - drag.startX;
       const dy = point.y - drag.startY;
       if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
@@ -954,8 +1067,8 @@
       scheduleCommit(220);
     }));
 
-    cleanups.push(listenerOn(canvas, 'pointerup', endDrag));
-    cleanups.push(listenerOn(canvas, 'pointercancel', endDrag));
+    cleanups.push(listenerOn(canvas, 'pointerup', onPointerEnd));
+    cleanups.push(listenerOn(canvas, 'pointercancel', onPointerEnd));
 
     drawScene();
     requestRender(true);
