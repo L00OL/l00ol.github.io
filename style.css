@@ -155,13 +155,15 @@ body {
   left: 0;
   z-index: 10;
   display: flex;
-  justify-content: center;
-  align-items: flex-start;
+  justify-content: flex-start;
+  align-items: center;
+  flex-direction: column;
   overflow: hidden;
-  padding-top: 10px;
+  padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
   touch-action: none;
   user-select: none;
   background: #000;
+  gap: 10px;
 }
 
 .tetris-text {
@@ -194,13 +196,83 @@ body {
   cursor: pointer;
 }
 
+.tetris-controls {
+  display: none;
+}
+
 @media (pointer: coarse) {
-  .tetris-text {
-    font-size: 14px;
+  .tetris-screen {
+    padding-top: 6px;
+    gap: 8px;
   }
 
-  .tetris-text .tk-btn {
-    padding: 3px 8px;
+  .tetris-text {
+    font-size: 14px;
+    flex: 0 0 auto;
+  }
+
+  .tetris-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: min(100%, 320px);
+    margin-top: auto;
+    padding: 8px 4px 2px;
+    color: #a5b4fc;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  .tetris-controls .tk-stats {
+    color: #d6d9ff;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tetris-controls .tk-next {
+    white-space: pre;
+    color: #a5b4fc;
+  }
+
+  .tetris-controls .tk-label {
+    color: #c7d2fe;
+  }
+
+  .tetris-controls .tk-actions {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 4px;
+  }
+
+  .tetris-controls .tk-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 14px;
+    color: #e9eaff;
+    background: rgba(99, 102, 241, 0.16);
+    border: 1px solid rgba(99, 102, 241, 0.35);
+    border-radius: 4px;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  .tetris-controls .tk-btn-quit {
+    margin-left: auto;
+    color: #b7bdd6;
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+
+  .tetris-controls .tk-hints {
+    color: #7f86a8;
+    font-size: 12px;
+    text-align: center;
+    padding-top: 2px;
   }
 }
 

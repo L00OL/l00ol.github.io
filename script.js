@@ -3241,6 +3241,9 @@
     const pre = document.createElement('pre');
     pre.className = 'tetris-text';
     screen.appendChild(pre);
+    const controls = document.createElement('div');
+    controls.className = 'tetris-controls';
+    screen.appendChild(controls);
     terminalEl.appendChild(screen);
 
     const coarse =
@@ -3565,21 +3568,22 @@
 
       // touch layout: panel under the board instead of beside it
       if (coarse) {
-        const below = [];
-        const putBelow = (html, len) => below.push({ html, len });
-        putBelow('', 0);
-        const stats1 = `score ${score}  level ${level()}`;
-        const stats2 = `lines ${lines}  next ${nextType || ''}`;
-        putBelow(stats1, stats1.length);
-        putBelow(stats2, stats2.length);
-        nextShapeLines().forEach((entry) => below.push(entry));
-        putBelow('<span class="tk-btn" data-act="drop">[ slam ]</span>  <span class="tk-btn" data-act="quit">[ quit ]</span>', 18);
-        putBelow('tap: spin', 9);
-        putBelow('drag: move', 10);
-        putBelow('swipe up: spin', 14);
-        putBelow('flick down: slam', 16);
-        lastLineChars = Math.max(COLS * 2 + 2, ...below.map((entry) => entry.len));
-        pre.innerHTML = [...linesOut, ...below.map((entry) => entry.html)].join('\n');
+        lastLineChars = COLS * 2 + 2;
+        pre.innerHTML = linesOut.join('\n');
+
+        const nextLines = nextShapeLines()
+          .map((entry) => entry.html)
+          .join('\n');
+        const stats = `score ${score}  level ${level()}  lines ${lines}`;
+        controls.innerHTML = [
+          `<div class="tk-stats">${stats}</div>`,
+          `<div class="tk-next"><span class="tk-label">next ${nextType || ''}</span>\n${nextLines || ''}</div>`,
+          '<div class="tk-actions">',
+          '  <span class="tk-btn" data-act="drop">[ slam ]</span>',
+          '  <span class="tk-btn tk-btn-quit" data-act="quit">[ quit ]</span>',
+          '</div>',
+          '<div class="tk-hints">tap: spin · drag: move · flick down: slam</div>'
+        ].join('');
         return;
       }
 
@@ -3717,14 +3721,32 @@
 
     const pointOf = (event) => ({ x: event.clientX, y: event.clientY });
 
+    controls.addEventListener('pointerdown', (event) => {
+      const button = event.target.closest && event.target.closest('[data-act]');
+      if (!button) return;
+      // Prevent the board's gesture handler from seeing button presses.
+      // Actions are triggered on click so a finger sliding over won't fire.
+      event.preventDefault();
+      event.stopPropagation();
+    });
+
+    controls.addEventListener('click', (event) => {
+      const button = event.target.closest && event.target.closest('[data-act]');
+      if (!button) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (button.dataset.act === 'drop') hardDrop();
+      else if (button.dataset.act === 'quit') stop(false);
+    });
+
     screen.addEventListener('pointerdown', (event) => {
       const button = event.target.closest && event.target.closest('[data-act]');
       if (button) {
+        // touch buttons are handled via click to avoid accidental "flick-over" triggers
         event.preventDefault();
-        if (button.dataset.act === 'drop') hardDrop();
-        else if (button.dataset.act === 'quit') stop(false);
         return;
       }
+      if (event.target.closest && event.target.closest('.tetris-controls')) return;
       if (event.pointerType !== 'touch' || !event.isPrimary || paused || gameOver) return;
       pointerId = event.pointerId;
       pointerStart = { ...pointOf(event), time: performance.now() };
