@@ -844,14 +844,12 @@
         maxChars >= 60
           ? [
               '<span class="dim">history: ↑ / ↓    autocomplete: tab    scroll: wheel / pgup / pgdn</span>',
-              '<span class="dim">help <cmd>   command help</span>',
               ''
             ]
           : [
               '<span class="dim">history: ↑ / ↓</span>',
               '<span class="dim">autocomplete: tab</span>',
               '<span class="dim">scroll: wheel / pgup / pgdn</span>',
-              '<span class="dim">help <cmd>   command help</span>',
               ''
             ];
 
