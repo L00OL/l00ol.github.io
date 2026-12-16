@@ -44,8 +44,13 @@
 
 // babel: the library of babel
   const BABEL_ALPHABET = 'abcdefghijklmnopqrstuvwxyz ,.'; // 26 letters + space + comma + period
-  const BABEL_LINES = 60;
+  const BABEL_LINES = 40;
   const BABEL_WIDTH = 80;
+  const BABEL_WALLS = 4;
+  const BABEL_SHELVES = 5;
+  const BABEL_VOLUMES = 32;
+  const BABEL_PAGES = 410;
+  const BABEL_HEX = '0123456789abcdefghijklmnopqrstuvwxyz';
 
   function babelSeed(text) {
     let hash = 0x811c9dc5;
@@ -67,37 +72,82 @@
     };
   }
 
-  function babelParseAddress(raw) {
+  function babelBase36(random, length) {
+    let out = '';
+    for (let i = 0; i < length; i++) {
+      out += BABEL_HEX[Math.floor(random() * BABEL_HEX.length)];
+    }
+    return out;
+  }
+
+  function babelParseCoordinate(text, min, max) {
+    if (!/^[0-9]+$/.test(text)) return null;
+    const value = Number(text);
+    if (!Number.isSafeInteger(value) || value < min || value > max) return null;
+    return value;
+  }
+
+  function babelParseLocation(raw) {
     if (raw === undefined || raw === null) return null;
     const text = String(raw).trim();
     if (!text) return null;
 
-    const hex = /^0x([0-9a-f]+)$/i.exec(text);
-    if (hex) {
-      const cleaned = hex[1].replace(/^0+(?=[0-9a-f])/, '').toLowerCase() || '0';
-      return `0x${cleaned}`;
+    // filesystem-style: .../babel/<hex>/w<wall>/s<shelf>/v<volume>/p<page>.txt
+    const fsMatch = /(?:^|\/)babel\/([0-9a-z]+)\/w([0-9]+)\/s([0-9]+)\/v([0-9]+)\/p([0-9]+)\.txt$/.exec(text);
+    if (fsMatch) {
+      const wall = babelParseCoordinate(fsMatch[2], 1, BABEL_WALLS);
+      const shelf = babelParseCoordinate(fsMatch[3], 1, BABEL_SHELVES);
+      const volume = babelParseCoordinate(fsMatch[4], 1, BABEL_VOLUMES);
+      const page = babelParseCoordinate(fsMatch[5], 1, BABEL_PAGES);
+      if (wall === null || shelf === null || volume === null || page === null) return null;
+      return { hexagon: fsMatch[1].toLowerCase(), wall, shelf, volume, page };
     }
 
-    if (!/^[0-9]+$/.test(text)) return null;
-    return text.replace(/^0+(?=[0-9])/, '') || '0';
+    // full library address: <hex>-w<wall>-s<shelf>-v<volume>[:<page>]
+    const full = /^([0-9a-z]+)-w([0-9]+)-s([0-9]+)-v([0-9]+)(?::([0-9]+))?$/.exec(text);
+    if (full) {
+      const wall = babelParseCoordinate(full[2], 1, BABEL_WALLS);
+      const shelf = babelParseCoordinate(full[3], 1, BABEL_SHELVES);
+      const volume = babelParseCoordinate(full[4], 1, BABEL_VOLUMES);
+      const page = full[5] ? babelParseCoordinate(full[5], 1, BABEL_PAGES) : 1;
+      if (wall === null || shelf === null || volume === null || page === null) return null;
+      const hexagon = full[1].toLowerCase();
+      if (!/^[0-9a-z]*$/.test(hexagon)) return null;
+      return { hexagon, wall, shelf, volume, page };
+    }
+
+    // <hex>:<page>, defaulting to the first volume
+    const short = /^([0-9a-z]+):([0-9]+)$/.exec(text);
+    if (short) {
+      const page = babelParseCoordinate(short[2], 1, BABEL_PAGES);
+      if (page === null) return null;
+      const hexagon = short[1].toLowerCase();
+      if (!/^[0-9a-z]*$/.test(hexagon)) return null;
+      return { hexagon, wall: 1, shelf: 1, volume: 1, page };
+    }
+
+    // <hex> only, defaulting to w1-s1-v1:p1
+    if (/^[0-9a-z]+$/.test(text)) {
+      return { hexagon: text.toLowerCase(), wall: 1, shelf: 1, volume: 1, page: 1 };
+    }
+
+    return null;
   }
 
-  function babelAddressKey(address) {
-    const text = String(address).trim();
-    const hex = /^0x([0-9a-f]+)$/i.exec(text);
-    if (hex) return BigInt(`0x${hex[1]}`).toString();
-    if (/^[0-9]+$/.test(text)) return BigInt(text).toString();
+  function babelLocationText(location, page = true) {
+    let text = `${location.hexagon}-w${location.wall}-s${location.shelf}-v${location.volume}`;
+    if (page) text += `:${location.page}`;
     return text;
   }
 
-  function babelBook(address, phrase) {
-    const random = babelRandom(babelSeed(babelAddressKey(address)));
+  function babelPageText(location) {
+    const random = babelRandom(
+      babelSeed(
+        `babel:${location.hexagon}:${location.wall}:${location.shelf}:${location.volume}:${location.page}`
+      )
+    );
     const lines = [];
     for (let i = 0; i < BABEL_LINES; i++) {
-      if (phrase && i === BABEL_LINES - 1) {
-        lines.push(phrase);
-        continue;
-      }
       let line = '';
       for (let j = 0; j < BABEL_WIDTH; j++) {
         line += BABEL_ALPHABET[Math.floor(random() * BABEL_ALPHABET.length)];
@@ -105,6 +155,78 @@
       lines.push(line);
     }
     return `${lines.join('\n')}\n`;
+  }
+
+  function babelPageTitle(location) {
+    const random = babelRandom(
+      babelSeed(`babel-title:${location.hexagon}:${location.wall}:${location.shelf}:${location.volume}`)
+    );
+    let title = babelBase36(random, 12);
+    if (random() < 0.5) {
+      const split = 1 + Math.floor(random() * 10);
+      title = `${title.slice(0, split)}.${title.slice(split)}`;
+    }
+    return title;
+  }
+
+  function babelSearchLocation(phrase) {
+    const random = babelRandom(babelSeed(`babel-search:${phrase}`));
+    return {
+      hexagon: babelBase36(random, 32),
+      wall: 1 + Math.floor(random() * BABEL_WALLS),
+      shelf: 1 + Math.floor(random() * BABEL_SHELVES),
+      volume: 1 + Math.floor(random() * BABEL_VOLUMES),
+      page: 1 + Math.floor(random() * BABEL_PAGES)
+    };
+  }
+
+  function babelRandomLocation() {
+    const random = babelRandom((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0);
+    return {
+      hexagon: babelBase36(random, 32),
+      wall: 1 + Math.floor(random() * BABEL_WALLS),
+      shelf: 1 + Math.floor(random() * BABEL_SHELVES),
+      volume: 1 + Math.floor(random() * BABEL_VOLUMES),
+      page: 1 + Math.floor(random() * BABEL_PAGES)
+    };
+  }
+
+  function babelSearchOffset(phrase) {
+    if (phrase.length <= BABEL_WIDTH) {
+      const line = 20;
+      return (line - 1) * BABEL_WIDTH + Math.floor((BABEL_WIDTH - phrase.length) / 2);
+    }
+    return Math.max(0, Math.floor((BABEL_LINES * BABEL_WIDTH - phrase.length) / 2));
+  }
+
+  function babelOverlay(text, phrase) {
+    const lines = text.replace(/\n$/, '').split('\n');
+    let offset = babelSearchOffset(phrase);
+
+    for (const char of phrase) {
+      if (offset >= BABEL_LINES * BABEL_WIDTH) break;
+      const line = Math.floor(offset / BABEL_WIDTH);
+      const col = offset % BABEL_WIDTH;
+      lines[line] = lines[line].slice(0, col) + char + lines[line].slice(col + 1);
+      offset++;
+    }
+
+    return `${lines.join('\n')}\n`;
+  }
+
+  function babelSearchPage(phrase) {
+    const location = babelSearchLocation(phrase);
+    return { location, text: babelOverlay(babelPageText(location), phrase) };
+  }
+
+  function babelSearchPosition(phrase) {
+    const offset = babelSearchOffset(phrase);
+    const endOffset = offset + phrase.length - 1;
+    return {
+      line: Math.floor(offset / BABEL_WIDTH) + 1,
+      index: (offset % BABEL_WIDTH) + 1,
+      endLine: Math.floor(endOffset / BABEL_WIDTH) + 1
+    };
   }
 
   function babelNormalizePhrase(phrase) {
@@ -126,12 +248,6 @@
     ];
   }
 
-  function babelRandomAddress() {
-    let hex = '';
-    for (let i = 0; i < 32; i++) hex += Math.floor(Math.random() * 16).toString(16);
-    return `0x${hex}`;
-  }
-
   function babelIntro() {
     const row = (command, description) => {
       const visible = command.replace(/&lt;/g, '<').replace(/&gt;/g, '>');
@@ -141,50 +257,85 @@
     return [
       'the library of babel',
       '',
-      'an infinite library of books.',
-      'every address is a non-negative integer;',
-      'the same address always gives the same book.',
+      'an infinite library of hexagonal galleries.',
+      'each gallery has 4 walls, 5 shelves, 32 volumes, 410 pages.',
+      'each page is 40 lines x 80 characters.',
       '',
-      row('babel random', 'open a random address'),
-      row('babel read &lt;address&gt;', 'read a book'),
-      row('babel search &lt;phrase&gt;', 'construct a book containing a phrase'),
+      row('babel random', 'open a random page'),
+      row('babel read &lt;address&gt;', 'read a page'),
+      row('babel search &lt;phrase&gt;', 'find a page containing a phrase'),
+      row('babel ref', 'anatomy and address format'),
       row('babel share', 'share the last command'),
       '',
-      'books are a tree: cd babel; ls; cd 0; cat book.txt',
+      'filesystem: cd babel; ls; cd 0; ls w1; cd s1; ls v1; cat p1.txt',
       '',
       'try: babel random'
     ];
   }
 
-  function babelReadRows(address, phrase, note) {
-    const text = babelBook(address, phrase);
-    const lines = text.replace(/\n$/, '').split('\n');
-    const rows = [
-      `<span class="a">babel</span>  ${esc(address)}`,
-      msg(note || `${lines.length} lines · 29 symbols`)
-    ];
-    if (phrase) rows.push(msg(`search: ${phrase}`));
-    rows.push('');
-    rows.push(...lines.map(esc));
-    rows.push('');
-    rows.push(msg('babel random for another address · babel search <phrase> for a phrase'));
-    return rows;
-  }
-
-  function babelSearchRows(phrase, dropped) {
-    const text = babelBook(`search:${phrase}`, phrase);
+  function babelReadRows(location, text, note) {
     const lines = text.replace(/\n$/, '').split('\n');
     return [
-      '<span class="a">babel</span>  search',
-      msg(`${lines.length} lines · phrase: ${phrase}`),
-      ...(dropped.length
-        ? [msg(`normalized to the ${BABEL_ALPHABET.length}-symbol alphabet; dropped: ${dropped.map((char) => `"${char}"`).join(', ')}`)]
-        : []),
-      msg('constructed one of the infinitely many books; same phrase gives the same book'),
+      `<span class="a">babel</span>  ${esc(babelLocationText(location))}`,
+      msg(note || `${babelPageTitle(location)} · page ${location.page} of ${BABEL_PAGES}`),
       '',
       ...lines.map(esc),
       '',
-      msg(`babel share search ${quoteArg(phrase)} — copy a link to this book`)
+      msg(`${babelLocationText(location)} · babel random for another page · babel search &lt;phrase&gt; to find a phrase`)
+    ];
+  }
+
+  function babelSearchRows(phrase, location, text, dropped) {
+    const lines = text.replace(/\n$/, '').split('\n');
+    const position = babelSearchPosition(phrase);
+    return [
+      '<span class="a">babel</span>  search',
+      msg(`exact match · phrase: ${phrase}`),
+      ...(dropped.length
+        ? [msg(`normalized to the ${BABEL_ALPHABET.length}-symbol alphabet; dropped: ${dropped.map((char) => `"${char}"`).join(', ')}`)]
+        : []),
+      msg(`${babelPageTitle(location)} · ${babelLocationText(location)}`),
+      msg(`phrase starts at line ${position.line}, index ${position.index}`),
+      '',
+      msg(`match — line ${position.line}, index ${position.index}`),
+      `  ${esc(lines[position.line - 1] || '')}`,
+      '',
+      ...lines.map(esc),
+      '',
+      msg('the phrase is placed at a deterministic address; the rest of the page is library text'),
+      msg('same phrase gives the same page; the library is infinite, so search computes an address instead of scanning every book'),
+      '',
+      msg(`${babelLocationText(location)} · babel share search ${quoteArg(phrase)} — copy a link to this page`)
+    ];
+  }
+
+  function babelRefRows() {
+    return [
+      '<span class="dim">the library of babel — reference</span>',
+      '',
+      'a gallery is a base-36 name (0-9, a-z).',
+      'the name can be any length; the root ~/babel lists one gallery per digit.',
+      '',
+      'each gallery:',
+      '  4 walls (w1-w4)',
+      '  5 shelves per wall (s1-s5)',
+      '  32 volumes per shelf (v1-v32)',
+      `  ${BABEL_PAGES} pages per volume (p1-p${BABEL_PAGES})`,
+      `  each page: ${BABEL_LINES} lines x ${BABEL_WIDTH} characters (${BABEL_LINES * BABEL_WIDTH} characters)`,
+      '',
+      'address:',
+      '  &lt;hexagon&gt;-w&lt;wall&gt;-s&lt;shelf&gt;-v&lt;volume&gt;:&lt;page&gt',
+      'example:',
+      '  0-w1-s1-v1:1',
+      '',
+      'filesystem:',
+      '  ~/babel/&lt;hexagon&gt;/w&lt;wall&gt;/s&lt;shelf&gt;/v&lt;volume&gt;/p&lt;page&gt;.txt',
+      '',
+      'the same address always gives the same page.',
+      'addresses are unbounded; the tree is too deep to list.',
+      '',
+      'borges counts 25 symbols (22 letters); this site uses the',
+      '29-symbol english alphabet (26 letters + space + comma + period).'
     ];
   }
 
@@ -200,36 +351,105 @@
     return rows;
   }
 
-  const BABEL_TREE = Symbol('babelTree');
-  const BABEL_HEX = '0123456789abcdef';
+  let lastBabelBook = null;
 
-  function babelTrie(prefix) {
-    return { [BABEL_TREE]: true, prefix };
+  const BABEL_NODE = Symbol('babelNode');
+  const BABEL_INDEX = Symbol('babelIndex');
+
+  function babelNode(hexagon, wall = 0, shelf = 0, volume = 0, page = 0) {
+    return { [BABEL_NODE]: true, hexagon, wall, shelf, volume, page };
   }
 
-  function isBabelTree(node) {
-    return !!node && node[BABEL_TREE] === true;
+  function babelIndexNode() {
+    return {
+      [BABEL_INDEX]: true,
+      [BABEL_NODE]: true,
+      hexagon: '',
+      wall: 0,
+      shelf: 0,
+      volume: 0,
+      page: 0
+    };
   }
 
-  function babelTreeEntries(node) {
-    const entries = [];
+  function isBabelNode(node) {
+    return !!node && node[BABEL_NODE] === true;
+  }
 
-    if (node.prefix === '') {
-      entries.push({ name: 'README.md', node: BABEL_README, dir: false });
-    } else {
-      const address = babelParseAddress(`0x${node.prefix}`) || node.prefix;
-      entries.push({ name: 'book.txt', node: () => babelBook(address, null), dir: false });
+  function isBabelIndex(node) {
+    return !!node && node[BABEL_INDEX] === true;
+  }
+
+  function babelPageLocation(node) {
+    if (!isBabelNode(node) || node.page <= 0) return null;
+    return {
+      hexagon: node.hexagon,
+      wall: node.wall,
+      shelf: node.shelf,
+      volume: node.volume,
+      page: node.page
+    };
+  }
+
+  function babelNodeText(node) {
+    const location = babelPageLocation(node);
+    return location ? babelPageText(location) : null;
+  }
+
+  function babelEntries(node) {
+    if (isBabelIndex(node)) {
+      const entries = [{ name: 'README.md', node: BABEL_README, dir: false }];
+      for (const digit of BABEL_HEX) {
+        entries.push({ name: digit, node: babelNode(digit), dir: true });
+      }
+      return entries;
     }
 
-    for (const digit of BABEL_HEX) {
-      entries.push({
-        name: digit,
-        node: babelTrie((node.prefix + digit).toLowerCase()),
-        dir: true
-      });
+    if (node.wall === 0) {
+      const entries = [];
+      for (let wall = 1; wall <= BABEL_WALLS; wall++) {
+        entries.push({ name: `w${wall}`, node: babelNode(node.hexagon, wall), dir: true });
+      }
+      return entries;
     }
 
-    return entries;
+    if (node.shelf === 0) {
+      const entries = [];
+      for (let shelf = 1; shelf <= BABEL_SHELVES; shelf++) {
+        entries.push({
+          name: `s${shelf}`,
+          node: babelNode(node.hexagon, node.wall, shelf),
+          dir: true
+        });
+      }
+      return entries;
+    }
+
+    if (node.volume === 0) {
+      const entries = [];
+      for (let volume = 1; volume <= BABEL_VOLUMES; volume++) {
+        entries.push({
+          name: `v${volume}`,
+          node: babelNode(node.hexagon, node.wall, node.shelf, volume),
+          dir: true
+        });
+      }
+      return entries;
+    }
+
+    if (node.page === 0) {
+      const entries = [];
+      for (let page = 1; page <= BABEL_PAGES; page++) {
+        entries.push({
+          name: `p${page}.txt`,
+          node: () => babelPageText(babelNode(node.hexagon, node.wall, node.shelf, node.volume, page)),
+          dir: false
+        });
+      }
+      return entries;
+    }
+
+    return [];
   }
 
   function babelLookup(path) {
@@ -237,69 +457,103 @@
     if (path !== root && !path.startsWith(`${root}/`)) return null;
 
     const rel = path === root ? '' : path.slice(root.length + 1);
-    if (rel === 'README.md') return BABEL_README;
-
     const segments = rel.split('/').filter(Boolean);
-    if (segments.length === 0) return babelTrie('');
 
-    const last = segments[segments.length - 1];
+    if (segments.length === 0) return babelIndexNode();
 
-    if (last === 'book.txt') {
-      const hex = segments.slice(0, -1).join('');
-      if (!hex || !/^[0-9a-f]+$/i.test(hex)) return null;
-      const address = babelParseAddress(`0x${hex}`);
-      return () => babelBook(address, null);
+    if (segments[0] === 'README.md') {
+      return segments.length === 1 ? BABEL_README : null;
     }
 
-    if (segments.length === 1 && last.endsWith('.txt')) {
-      const address = babelParseAddress(last.slice(0, -4));
-      if (address) return () => babelBook(address, null);
+    const hexagon = segments[0].toLowerCase();
+    if (!/^[0-9a-z]+$/.test(hexagon)) return null;
+
+    let wall = 0;
+    let shelf = 0;
+    let volume = 0;
+    let page = 0;
+    let index = 1;
+
+    if (index < segments.length) {
+      if (!/^w[0-9]+$/.test(segments[index])) return null;
+      wall = babelParseCoordinate(segments[index].slice(1), 1, BABEL_WALLS);
+      if (wall === null) return null;
+      index++;
     }
 
-    const hex = segments.join('');
-    if (hex && /^[0-9a-f]+$/i.test(hex)) return babelTrie(hex.toLowerCase());
+    if (index < segments.length) {
+      if (!/^s[0-9]+$/.test(segments[index])) return null;
+      shelf = babelParseCoordinate(segments[index].slice(1), 1, BABEL_SHELVES);
+      if (shelf === null) return null;
+      index++;
+    }
 
-    return null;
+    if (index < segments.length) {
+      if (!/^v[0-9]+$/.test(segments[index])) return null;
+      volume = babelParseCoordinate(segments[index].slice(1), 1, BABEL_VOLUMES);
+      if (volume === null) return null;
+      index++;
+    }
+
+    if (index < segments.length) {
+      if (!/^p[0-9]+\.txt$/.test(segments[index])) return null;
+      page = babelParseCoordinate(segments[index].slice(1, -4), 1, BABEL_PAGES);
+      if (page === null) return null;
+      index++;
+    }
+
+    if (index !== segments.length) return null;
+
+    return babelNode(hexagon, wall, shelf, volume, page);
   }
 
   const BABEL_README =
     'the library of babel\n' +
     '\n' +
-    'an infinite library of books.\n' +
-    'addresses are unbounded non-negative integers (decimal or 0xhex).\n' +
-    'the same address always produces the same book.\n' +
+    'an infinite library of hexagonal galleries.\n' +
+    'a gallery is a base-36 name (0-9, a-z); the root ~/babel\n' +
+    'lists one gallery per digit, and there are infinitely many more.\n' +
     '\n' +
-    'babel is also a filesystem tree:\n' +
+    'each gallery:\n' +
+    '  4 walls (w1-w4)\n' +
+    '  5 shelves per wall (s1-s5)\n' +
+    '  32 volumes per shelf (v1-v32)\n' +
+    `  ${BABEL_PAGES} pages per volume (p1-p${BABEL_PAGES})\n` +
+    `  each page is ${BABEL_LINES} lines x ${BABEL_WIDTH} characters\n` +
+    '\n' +
+    'address: <hexagon>-w<wall>-s<shelf>-v<volume>:<page>\n' +
+    'example:  0-w1-s1-v1:1\n' +
+    '\n' +
+    'filesystem:\n' +
+    '  ~/babel/<hexagon>/w<wall>/s<shelf>/v<volume>/p<page>.txt\n' +
+    '\n' +
+    'try:\n' +
     '  cd babel\n' +
     '  ls\n' +
     '  cd 0\n' +
     '  ls\n' +
-    '  cat book.txt\n' +
-    '  find . -name "*.txt"\n' +
-    '  cd 1\n' +
-    '  ...\n' +
-    '\n' +
-    'each folder is one hex digit; book.txt is the book for that\n' +
-    'hex address, and the subfolders extend it.\n' +
-    'the tree is unbounded; tree shows one level and find stops\n' +
-    'so they cannot hang.\n' +
-    'babel read <address> is a shortcut for the matching book.\n' +
-    'books are also reachable directly as babel/<address>.txt.\n' +
+    '  cd w1\n' +
+    '  ls\n' +
+    '  cd s1\n' +
+    '  ls\n' +
+    '  cd v1\n' +
+    '  ls\n' +
+    '  cat p1.txt\n' +
     '\n' +
     '  babel                       introduce the library\n' +
-    '  babel random                open a random address\n' +
-    '  babel read <address>        read a book\n' +
-    '  babel search <phrase>       construct a book containing a phrase\n' +
+    '  babel random                open a random page\n' +
+    '  babel read <address>        read a page\n' +
+    '  babel search <phrase>       find a page containing a phrase\n' +
+    '  babel ref                   anatomy and address format\n' +
     '  babel share                 share the last command\n' +
+    '\n' +
+    'the same address always gives the same page.\n' +
+    'addresses are unbounded; tree shows one level and find stops\n' +
+    'so they cannot hang.\n' +
     '\n' +
     'borges counts 25 symbols (22 letters); this site uses the\n' +
     '29-symbol english alphabet (26 letters + space + comma + period),\n' +
-    'like the original online library, so ordinary english searches work.\n' +
-    'borges books are 410 pages of 40 lines x 80 characters;\n' +
-    'this site generates one 60 x 80 leaf per address.\n' +
-    'there are 29^4800 possible leaves, which is plenty.\n';
-
-  let lastBabelBook = null;
+    'like the original online library, so ordinary english searches work.\n';
 
 // filesystem
   const FS = {
@@ -329,7 +583,7 @@
           '  babel\n' +
           '  babel random\n' +
           '  ls babel\n' +
-          '  cat babel/7.txt\n' +
+          '  babel read 0-w1-s1-v1:1\n' +
           '  fastfetch\n' +
           '  help\n' +
           '\n' +
@@ -579,7 +833,7 @@
             '\n' +
             'source: https://en.wikipedia.org/wiki/Konami_Code (CC BY-SA)\n'
         },
-        babel: babelTrie('')
+        babel: babelIndexNode()
       }
     },
 
@@ -1078,12 +1332,13 @@
   }
 
   function treeLines(node, prefix, state = { truncated: false }) {
-    if (isBabelTree(node)) {
-      const entries = babelTreeEntries(node);
+    if (isBabelNode(node)) {
+      const entries = babelEntries(node);
       const out = [];
+      const limit = 40;
 
-      entries.forEach((entry, i) => {
-        const last = i === entries.length - 1;
+      entries.slice(0, limit).forEach((entry, i) => {
+        const last = i === entries.length - 1 || i === limit - 1;
         const branch = last ? '└── ' : '├── ';
         const label = entry.dir
           ? `<span class="a">${esc(entry.name)}/</span>`
@@ -1092,7 +1347,7 @@
         out.push(prefix + branch + label);
       });
 
-      if (entries.some((entry) => entry.dir)) state.truncated = true;
+      if (entries.length > limit || entries.some((entry) => entry.dir)) state.truncated = true;
       return out;
     }
 
@@ -1305,14 +1560,18 @@
           '       babel random',
           '       babel read <address>',
           '       babel search <phrase>',
+          '       babel ref',
           '       babel share [read <address>|search <phrase>|random]',
           '',
-          'an infinite library of books.',
-          'addresses are unbounded non-negative integers;',
-          'the same address always gives the same book.',
-          'search constructs a book containing the phrase.',
+          'an infinite library of hexagonal galleries.',
+          'a gallery has 4 walls, 5 shelves, 32 volumes, 410 pages.',
+          'each page is 40 lines x 80 characters.',
           '',
-          'books are a tree: cd babel; ls; cd 0; cat book.txt'
+          'address: <hexagon>-w<wall>-s<shelf>-v<volume>:<page>',
+          'the hexagon is a base-36 name; the same address gives the same page.',
+          'search computes an address where the phrase is guaranteed.',
+          '',
+          'filesystem: cd babel; ls; cd 0; ls w1; cd s1; ls v1; cat p1.txt'
         ],
         fastfetch: ['usage: fastfetch', 'display system information'],
         share: ['usage: share [command]', 'create a link that runs a command when opened; defaults to the previous command'],
@@ -1485,8 +1744,9 @@
 
       if (!node) return [msg(`ls: cannot access '${arg ?? '.'}': No such file or directory`)];
 
-      if (isBabelTree(node)) {
-        const items = babelTreeEntries(node).map(({ name, dir }) => ({
+      if (isBabelNode(node)) {
+        if (node.page > 0) return [esc(arg ?? target)];
+        const items = babelEntries(node).map(({ name, dir }) => ({
           html: dir ? `<span class="a">${esc(name)}/</span>` : esc(name),
           width: name.length + (dir ? 1 : 0)
         }));
@@ -1530,7 +1790,13 @@
     cat(args) {
       if (!args.length) return [msg('cat: missing file operand')];
 
-      const nodes = args.map((arg) => ({ arg, node: lookup(resolvePath(arg)) }));
+      const nodes = args.map((arg) => {
+        const node = lookup(resolvePath(arg));
+        if (isBabelNode(node) && node.page > 0) {
+          return { arg, node: babelNodeText(node) };
+        }
+        return { arg, node };
+      });
       const lazy = nodes.some(({ node }) => typeof node === 'function');
 
       const collect = (text, out) => {
@@ -1586,11 +1852,16 @@
       const target = resolvePath(args[1]);
       const node = lookup(target);
 
+      const babelPage = isBabelNode(node) && node.page > 0;
       if (!node) return [msg(`grep: ${args[1]}: No such file or directory`)];
-      if (isDir(node)) return [msg(`grep: ${args[1]}: Is a directory`)];
+      if (isDir(node) && !babelPage) return [msg(`grep: ${args[1]}: Is a directory`)];
 
       return (async () => {
-        const text = typeof node === 'function' ? await node() : node;
+        const text = babelPage
+          ? babelNodeText(node)
+          : typeof node === 'function'
+            ? await node()
+            : node;
 
         if (text === null) return [msg(`grep: ${args[1]}: could not read file`)];
 
@@ -1635,7 +1906,7 @@
 
       if (first === undefined) {
         start = resolvePath('.');
-      } else if (isPathLike(first)) {
+      } else if (isPathLike(first) || lookup(resolvePath(first))) {
         arg = first;
         start = resolvePath(first);
 
@@ -1656,14 +1927,24 @@
 
       const match = pattern === null ? null : globToRegExp(pattern);
       const hits = [];
+      const maxBabelDepth = 5;
+      const maxBabelHits = 500;
+      let babelTruncated = false;
 
       const walk = (dir, path, depth) => {
-        if (isBabelTree(dir)) {
-          const entries = babelTreeEntries(dir);
+        if (isBabelNode(dir)) {
+          const entries = babelEntries(dir);
           for (const entry of entries) {
             const childPath = (path === '/' ? '' : path) + '/' + entry.name;
-            if (match === null || match.test(entry.name)) hits.push(childPath);
-            if (entry.dir && depth < 1) walk(entry.node, childPath, depth + 1);
+            if (match === null || match.test(entry.name)) {
+              hits.push(childPath);
+              if (hits.length >= maxBabelHits) {
+                babelTruncated = true;
+                return;
+              }
+            }
+            if (entry.dir && depth < maxBabelDepth) walk(entry.node, childPath, depth + 1);
+            if (babelTruncated) return;
           }
           return;
         }
@@ -1681,13 +1962,19 @@
         }
       };
 
-      if (isDir(node)) {
+      if (isBabelNode(node) && node.page > 0) {
+        if (match === null || match.test(`p${node.page}.txt`)) hits.push(start);
+      } else if (isDir(node)) {
         walk(node, start, 0);
       } else if (match === null || match.test(start.split('/').pop())) {
         hits.push(start);
       }
 
-      return hits.map((path) => esc(displayPath(path)));
+      const rows = hits.map((path) => esc(displayPath(path)));
+      if (babelTruncated) {
+        rows.push(msg(`find: stopped after ${maxBabelHits} matches; the library is infinite, narrow the path`));
+      }
+      return rows;
     },
 
     tree(args) {
@@ -1696,6 +1983,7 @@
       const node = lookup(target);
 
       if (!node) return [msg(`tree: ${arg}: No such file or directory`)];
+      if (isBabelNode(node) && node.page > 0) return [esc(arg)];
       if (!isDir(node)) return [esc(arg)];
 
       const state = { truncated: false };
@@ -1710,21 +1998,28 @@
 
       if (sub === 'intro' || sub === 'help' || first === undefined) return babelIntro();
 
+      if (sub === 'ref' || sub === 'reference') return babelRefRows();
+
       if (sub === 'read' || sub === 'cat' || sub === 'open') {
         if (!rest[0]) return [msg('usage: babel read <address>')];
-        const address = babelParseAddress(rest[0]);
-        if (!address) {
-          return [msg(`babel: invalid address '${rest[0]}' (use a non-negative integer or 0xhex)`)];
+        const location = babelParseLocation(rest[0]);
+        if (!location) {
+          return [msg(`babel: invalid address '${rest[0]}' (use <hexagon>-w<wall>-s<shelf>-v<volume>:<page>)`)];
         }
-        lastBabelBook = ['read', address];
-        const lines = babelBook(address, null).replace(/\n$/, '').split('\n');
-        return babelReadRows(address, null, `${lines.length} lines · 29 symbols`);
+        const text = babelPageText(location);
+        lastBabelBook = { type: 'read', location };
+        return babelReadRows(
+          location,
+          text,
+          `${babelPageTitle(location)} · page ${location.page} of ${BABEL_PAGES}`
+        );
       }
 
       if (sub === 'random') {
-        const address = babelRandomAddress();
-        lastBabelBook = ['read', address];
-        return babelReadRows(address, null, 'random address · 29 symbols');
+        const location = babelRandomLocation();
+        const text = babelPageText(location);
+        lastBabelBook = { type: 'read', location };
+        return babelReadRows(location, text, `random page · ${babelPageTitle(location)}`);
       }
 
       if (sub === 'search' || sub === 'find') {
@@ -1734,17 +2029,23 @@
         if (!normalized) {
           return [msg('babel: search phrase has no characters in the 29-symbol alphabet')];
         }
-        lastBabelBook = ['search', normalized];
-        return babelSearchRows(normalized, babelDroppedChars(phrase));
+        if (normalized.length > BABEL_LINES * BABEL_WIDTH) {
+          return [
+            msg(`babel: phrase is too long for one page (max ${BABEL_LINES * BABEL_WIDTH} characters)`)
+          ];
+        }
+        const { location, text } = babelSearchPage(normalized);
+        lastBabelBook = { type: 'search', phrase: normalized };
+        return babelSearchRows(normalized, location, text, babelDroppedChars(phrase));
       }
 
       if (sub === 'share') {
         let target = null;
         if (!rest[0]) target = lastBabelBook;
         else if (rest[0] === 'read' || rest[0] === 'cat' || rest[0] === 'open') {
-          const address = rest[1] && babelParseAddress(rest[1]);
-          if (!address) return [msg('usage: babel share read <address>')];
-          target = ['read', address];
+          const location = rest[1] && babelParseLocation(rest[1]);
+          if (!location) return [msg('usage: babel share read <address>')];
+          target = { type: 'read', location };
         } else if (rest[0] === 'search' || rest[0] === 'find') {
           const phrase = rest.slice(1).join(' ').trim();
           if (!phrase) return [msg('usage: babel share search <phrase>')];
@@ -1752,15 +2053,18 @@
           if (!normalized) {
             return [msg('babel: search phrase has no characters in the 29-symbol alphabet')];
           }
-          target = ['search', normalized];
+          target = { type: 'search', phrase: normalized };
         } else if (rest[0] === 'random') {
-          target = ['read', babelRandomAddress()];
+          target = { type: 'read', location: babelRandomLocation() };
         } else {
           return [msg('usage: babel share [read <address>|search <phrase>|random]')];
         }
 
         if (!target) return [msg('babel share: nothing to share yet')];
-        const command = ['babel', ...target.map(quoteArg)].join(' ');
+        const command =
+          target.type === 'search'
+            ? `babel search ${quoteArg(target.phrase)}`
+            : `babel read ${babelLocationText(target.location)}`;
         return babelShare(command);
       }
 
@@ -1770,6 +2074,7 @@
         '       babel random',
         '       babel read <address>',
         '       babel search <phrase>',
+        '       babel ref',
         '       babel share [read <address>|search <phrase>|random]'
       ];
     },
