@@ -748,7 +748,7 @@
   const COMMANDS = {
     help(args) {
       const topics = {
-        help: ['usage: help [command]', 'show command help; use help -a for the other list'],
+        help: ['usage: help [-a] [command]', 'show command help; use help -a for the other list'],
         ls: ['usage: ls [-a] [dir]', '-a includes hidden files'],
         cd: ['usage: cd [dir]', 'change directory; defaults to ~'],
         pwd: ['usage: pwd', 'print the current directory'],
@@ -856,7 +856,7 @@
       const filesystem = [
         '<span class="dim">filesystem</span>',
         helpLine('ls', '[-a]', 'list files'),
-        helpLine('cd', '<dir>', 'change directory'),
+        helpLine('cd', '[dir]', 'change directory'),
         helpLine('pwd', '', 'print directory'),
         helpLine('cat', '<file>', 'print a file'),
         helpLine('grep', '<pat> <file>', 'search text'),
@@ -869,7 +869,7 @@
         helpLine('fastfetch', '', 'system information'),
         helpLine('share', '[cmd]', 'make a command link'),
         helpLine('about', '', 'a few words'),
-        helpLine('links', '[--cat]', 'links by category'),
+        helpLine('links', '[-<cat>]', 'links by category'),
         helpLine('cmatrix', '', 'indigo rain'),
         helpLine('clear', '', 'clear the screen'),
         helpLine('date', '', 'current time'),
@@ -881,7 +881,7 @@
         '<span class="dim">games</span>',
         helpLine('snake', '', 'eat the dots'),
         helpLine('tetris', '', 'stack the blocks'),
-        helpLine('life', wide ? '[-e] [name]' : '[-e]', 'watch cells evolve')
+        helpLine('life', wide ? '[-e] [pattern]' : '[-e]', 'watch cells evolve')
       ];
 
       // one row is taken by the prompt line itself
@@ -1879,7 +1879,7 @@
     window.addEventListener('keydown', onStopKey);
     window.addEventListener('resize', () => {
       const t = document.querySelector('.terminal');
-      if (t && t.clientWidth === width && t.clientHeight === height) return;
+      if (t && Math.abs(t.clientWidth - width) <= 1 && Math.abs(t.clientHeight - height) <= 1) return;
       stop();
     });
     if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
@@ -2557,7 +2557,7 @@
     window.addEventListener('keydown', onStopKey);
     window.addEventListener('resize', () => {
       const t = document.querySelector('.terminal');
-      if (t && t.clientWidth === width && t.clientHeight === height) return;
+      if (t && Math.abs(t.clientWidth - width) <= 1 && Math.abs(t.clientHeight - height) <= 1) return;
       stop();
     });
     // in edit mode taps draw, so quitting goes through the on-screen button
@@ -3951,7 +3951,7 @@
     window.addEventListener('keydown', onKey);
     window.addEventListener('resize', () => {
       const t = document.querySelector('.terminal');
-      if (t && t.clientWidth === width && t.clientHeight === height + titlebarH + bottomH) return;
+      if (t && Math.abs(t.clientWidth - width) <= 1 && Math.abs(t.clientHeight - (height + titlebarH + bottomH)) <= 1) return;
       stop();
     });
 
@@ -4670,7 +4670,7 @@
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('resize', () => {
       const t = document.querySelector('.terminal');
-      if (t && t.clientWidth === width && t.clientHeight === height + titlebarH) return;
+      if (t && Math.abs(t.clientWidth - width) <= 1 && Math.abs(t.clientHeight - (height + titlebarH)) <= 1) return;
       stopResize();
     });
 
