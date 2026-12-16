@@ -368,6 +368,54 @@
 
   const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 
+  function legacyCopy(text) {
+    const active = document.activeElement;
+    const selection = document.getSelection();
+    const ranges = [];
+    if (selection) {
+      for (let i = 0; i < selection.rangeCount; i++) ranges.push(selection.getRangeAt(i).cloneRange());
+    }
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.cssText =
+      'position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;' +
+      'opacity:0;font-size:16px;';
+    document.body.appendChild(area);
+    let ok = false;
+    try {
+      area.focus({ preventScroll: true });
+      area.select();
+      area.setSelectionRange(0, text.length);
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    area.remove();
+    if (selection) {
+      selection.removeAllRanges();
+      if (ranges.length) ranges.forEach((range) => selection.addRange(range));
+    }
+    if (active && typeof active.focus === 'function') {
+      try { active.focus({ preventScroll: true }); } catch {}
+    }
+    return ok;
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        return navigator.clipboard.writeText(text).then(
+          () => true,
+          () => legacyCopy(text)
+        );
+      } catch {
+        // fall through to the old copy path
+      }
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+
   const link = (href, label) =>
     `<a href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`;
 
@@ -1205,12 +1253,9 @@
         msg('open or send it — the command runs on load')
       ];
 
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(
-          () => write(msg('copied to clipboard')),
-          () => {}
-        );
-      }
+      copyText(url).then((copied) => {
+        write(msg(copied ? 'copied to clipboard' : 'could not copy — link is above'));
+      });
 
       return lines;
     },
@@ -2206,19 +2251,9 @@
       } catch {
         // the address bar is a nicety, not a requirement
       }
-      let tried = false;
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          tried = true;
-          navigator.clipboard.writeText(url).then(
-            () => toast('link copied'),
-            () => toast('link in address bar')
-          );
-        }
-      } catch {
-        // fall through
-      }
-      if (!tried) toast('link in address bar');
+      copyText(url).then((copied) => {
+        toast(copied ? 'link copied' : 'link in address bar');
+      });
     }
 
     if (patternName) {
@@ -2363,10 +2398,14 @@
         ctx.font = `${hudFont}px ${style.fontFamily}`;
         hudW = ctx.measureText(hud).width + pad * 2;
       }
+      const hudX = coarse ? Math.max(10, (width - hudW) / 2) : 10;
+      const hudH = hudFont + pad * 2;
       ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
-      ctx.fillRect(10, 8, hudW, hudFont + pad * 2);
+      ctx.fillRect(hudX, 8, hudW, hudH);
       ctx.fillStyle = '#a5b4fc';
-      ctx.fillText(hud, 10 + pad, 8 + pad);
+      ctx.textAlign = coarse ? 'center' : 'left';
+      ctx.fillText(hud, coarse ? hudX + hudW / 2 : 10 + pad, 8 + pad);
+      ctx.textAlign = 'left';
       ctx.font = `${fontSize}px ${style.fontFamily}`;
 
       footerHits = [];
@@ -2563,26 +2602,33 @@
       }
     }
 
-    canvas.addEventListener('pointerdown', (event) => {
+    const inBox = (point, box) =>
+      point.x >= box.x &&
+      point.x <= box.x + box.w &&
+      point.y >= box.y &&
+      point.y <= box.y + box.h;
+
+    const shareButtonAt = (point) =>
+      (shareHit && inBox(point, shareHit)) ||
+      footerHits.some((b) => b.action === 'share' && inBox(point, b));
+
+    // pointerdown on touch is not a user activation; copy on click instead
+    let shareArmed = false;
+    canvas.addEventListener('click', (event) => {
+      const armed = shareArmed;
+      shareArmed = false;
+      if (!armed || !shareButtonAt(canvasPoint(event))) return;
       event.preventDefault();
+      event.stopPropagation();
+      shareBoard();
+    });
+
+    canvas.addEventListener('pointerdown', (event) => {
       const point = canvasPoint(event);
-      if (
-        shareHit &&
-        point.x >= shareHit.x &&
-        point.x <= shareHit.x + shareHit.w &&
-        point.y >= shareHit.y &&
-        point.y <= shareHit.y + shareHit.h
-      ) {
-        shareBoard();
-        return;
-      }
-      const button = footerHits.find(
-        (b) =>
-          point.x >= b.x &&
-          point.x <= b.x + b.w &&
-          point.y >= b.y &&
-          point.y <= b.y + b.h
-      );
+      shareArmed = shareButtonAt(point);
+      if (shareArmed) return;
+      event.preventDefault();
+      const button = footerHits.find((b) => inBox(point, b));
       if (button) {
         if (button.action === 'quit') stop();
         else if (button.action === 'clear') clearBoard();
@@ -2590,8 +2636,6 @@
           paused = !paused;
           acc = 0;
           dirty = true;
-        } else if (button.action === 'share') {
-          shareBoard();
         } else if (button.action === 'slower') {
           stepMs = Math.min(600, stepMs + 20);
           dirty = true;
