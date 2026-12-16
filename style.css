@@ -243,7 +243,7 @@ body {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-top: 8px;
+    margin-top: 6px;
     gap: 24px;
   }
 
@@ -251,8 +251,8 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 44px;
-    padding: 8px 0;
+    min-height: 48px;
+    padding: 12px 10px;
     color: #e9eaff;
     background: transparent;
     border: none;
