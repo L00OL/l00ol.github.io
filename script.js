@@ -495,6 +495,7 @@
   let matrixRunning = false;
   let snakeRunning = false;
   let tetrisRunning = false;
+  let lifeRunning = false;
   let konami = [];
 
   function probeCharWidth() {
@@ -708,7 +709,7 @@
 // commands
 
   function yesFlood(payload) {
-    if (yesTimer || matrixRunning || snakeRunning || tetrisRunning || smashing) return;
+    if (yesTimer || matrixRunning || snakeRunning || tetrisRunning || lifeRunning || smashing) return;
 
     busy = true;
     input.disabled = true;
@@ -804,6 +805,7 @@
         helpLine('cmatrix', '', 'indigo rain'),
         helpLine('snake', '', 'eat the dots'),
         helpLine('tetris', '', 'stack the blocks'),
+        helpLine('life', '', 'conway\'s game of life'),
         helpLine('clear', '', 'clear the screen'),
         helpLine('date', '', 'current time'),
         helpLine('help', '[-a]', 'this list...?')
@@ -1189,6 +1191,11 @@
       return [];
     },
 
+    life() {
+      lifeGame();
+      return [];
+    },
+
     dvd() {
       const reduce =
         window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1429,7 +1436,7 @@
   let smashing = false;
 
   async function smashWindow() {
-    if (smashing || busy || tetrisRunning) return;
+    if (smashing || busy || tetrisRunning || lifeRunning) return;
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1666,7 +1673,7 @@
 // cmatrix
 
   function matrixRain() {
-    if (matrixRunning || tetrisRunning) return;
+    if (matrixRunning || tetrisRunning || lifeRunning) return;
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1800,6 +1807,224 @@
     }
 
     frame = requestAnimationFrame(draw);
+  }
+
+
+// conway's game of life
+
+  function lifeGame() {
+    if (lifeRunning || matrixRunning || snakeRunning || tetrisRunning || stillAliveRunning || saverOn || smashing) return;
+
+    const reduce =
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) {
+      write(msg('life: animation disabled (prefers-reduced-motion)'));
+      return;
+    }
+
+    lifeRunning = true;
+
+    const terminal = document.querySelector('.terminal');
+    const canvas = document.createElement('canvas');
+    canvas.className = 'life-screen';
+    terminal.appendChild(canvas);
+
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const titlebarH = 34;
+    const width = terminal.clientWidth;
+    const height = terminal.clientHeight - titlebarH;
+
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    ctx.scale(dpr, dpr);
+
+    const style = getComputedStyle(terminal);
+    const fontSize = parseFloat(style.fontSize) || 14;
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+
+    const cellPx = Math.max(5, Math.round(charWidth));
+    const cols = Math.max(8, Math.floor(width / cellPx));
+    const rows = Math.max(8, Math.floor(height / cellPx));
+    const offX = (width - cols * cellPx) / 2;
+    const offY = (height - rows * cellPx) / 2;
+
+    const alive = new Uint8Array(cols * rows);
+    const next = new Uint8Array(cols * rows);
+    const age = new Uint8Array(cols * rows);
+    const trail = new Float32Array(cols * rows);
+    const GLIDER = [[0, 1], [1, 2], [2, 0], [2, 1], [2, 2]];
+
+    function seed() {
+      for (let i = 0; i < alive.length; i++) alive[i] = Math.random() < 0.16 ? 1 : 0;
+      const gliders = Math.max(8, Math.floor((cols * rows) / 1200));
+      for (let g = 0; g < gliders; g++) {
+        const gx = Math.floor(Math.random() * cols);
+        const gy = Math.floor(Math.random() * rows);
+        GLIDER.forEach(([dx, dy]) => {
+          alive[((gy + dy) % rows) * cols + ((gx + dx) % cols)] = 1;
+        });
+      }
+      age.fill(0);
+      trail.fill(0);
+    }
+
+    seed();
+
+    let generations = 0;
+    let pop = 0;
+    let stopped = false;
+    let frame = 0;
+    let last = 0;
+    let acc = 0;
+    let dirty = true;
+    const STEP_MS = 140;
+
+    // one generation, wrapped at the edges (a torus universe)
+    function step() {
+      for (let y = 0; y < rows; y++) {
+        const upRow = (y === 0 ? rows - 1 : y - 1) * cols;
+        const midRow = y * cols;
+        const downRow = (y === rows - 1 ? 0 : y + 1) * cols;
+        for (let x = 0; x < cols; x++) {
+          const left = x === 0 ? cols - 1 : x - 1;
+          const right = x === cols - 1 ? 0 : x + 1;
+          const n =
+            alive[upRow + left] + alive[upRow + x] + alive[upRow + right] +
+            alive[midRow + left] + alive[midRow + right] +
+            alive[downRow + left] + alive[downRow + x] + alive[downRow + right];
+          const i = midRow + x;
+          next[i] = n === 3 || (n === 2 && alive[i]) ? 1 : 0;
+        }
+      }
+
+      pop = 0;
+      for (let i = 0; i < alive.length; i++) {
+        if (next[i]) {
+          pop++;
+          age[i] = alive[i] ? Math.min(255, age[i] + 1) : 0;
+          trail[i] = 0;
+        } else {
+          age[i] = 0;
+          if (alive[i]) trail[i] = 1;
+          else trail[i] *= 0.72;
+        }
+      }
+      alive.set(next);
+      generations++;
+      // don't let the universe die out: reseed when it gets too sparse
+      if (pop < Math.max(8, Math.floor(cols * rows * 0.012))) seed();
+      dirty = true;
+    }
+
+    function render() {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, width, height);
+
+      const dot = Math.max(2, cellPx - 2);
+      for (let y = 0; y < rows; y++) {
+        const py = offY + y * cellPx + 1;
+        const row = y * cols;
+        for (let x = 0; x < cols; x++) {
+          const i = row + x;
+          const px = offX + x * cellPx + 1;
+          if (alive[i]) {
+            const a = age[i];
+            ctx.fillStyle = a === 0 ? '#e9eaff' : a <= 2 ? '#a5b4fc' : '#6366f1';
+            ctx.fillRect(px, py, dot, dot);
+          } else {
+            const t = trail[i];
+            if (t > 0.05) {
+              ctx.fillStyle = `rgba(99, 102, 241, ${(t * 0.22).toFixed(2)})`;
+              ctx.fillRect(px, py, dot, dot);
+            }
+          }
+        }
+      }
+
+      ctx.font = `${fontSize}px ${style.fontFamily}`;
+      ctx.textBaseline = 'top';
+      ctx.textAlign = 'left';
+
+      const pad = 6;
+      const hud = `life  gen ${generations}  pop ${pop}`;
+      const hudW = ctx.measureText(hud).width + pad * 2;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+      ctx.fillRect(10, 8, hudW, fontSize + pad * 2);
+      ctx.fillStyle = '#a5b4fc';
+      ctx.fillText(hud, 10 + pad, 8 + pad);
+
+      ctx.textAlign = 'right';
+      const hint = coarse ? 'tap: quit' : 'q: quit';
+      const hintW = ctx.measureText(hint).width + pad * 2;
+      const hy = height - 8 - (fontSize + pad * 2);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+      ctx.fillRect(width - 10 - hintW, hy, hintW, fontSize + pad * 2);
+      ctx.fillStyle = '#6366f1';
+      ctx.fillText(hint, width - 10 - pad, hy + pad);
+    }
+
+    function stop() {
+      if (stopped) return;
+      stopped = true;
+
+      cancelAnimationFrame(frame);
+      canvas.remove();
+      terminal.classList.remove('life');
+      input.disabled = false;
+
+      window.removeEventListener('keydown', onStopKey);
+      window.removeEventListener('resize', stop);
+      terminal.removeEventListener('pointerdown', onStopPointer);
+
+      setTimeout(() => input.focus(), 0);
+      lifeRunning = false;
+    }
+
+    function onStopKey(event) {
+      // event.code covers non-latin layouts where key isn't c/q
+      const keyC = event.key === 'c' || event.key === 'C' || event.code === 'KeyC';
+      const keyQ = event.key === 'q' || event.key === 'Q' || event.code === 'KeyQ';
+      if (event.key === 'Escape' || (event.ctrlKey && keyC) || keyQ) {
+        event.preventDefault();
+        stop();
+      }
+    }
+
+    function onStopPointer() {
+      stop();
+    }
+
+    function loop(now) {
+      if (stopped) return;
+
+      const dt = last ? Math.min(120, now - last) : 0;
+      last = now;
+      acc += dt;
+      while (acc >= STEP_MS) {
+        step();
+        acc -= STEP_MS;
+      }
+      if (dirty) {
+        render();
+        dirty = false;
+      }
+      frame = requestAnimationFrame(loop);
+    }
+
+    terminal.classList.add('life');
+    input.disabled = true;
+    input.blur();
+
+    window.addEventListener('keydown', onStopKey);
+    window.addEventListener('resize', stop);
+    if (coarse) terminal.addEventListener('pointerdown', onStopPointer);
+
+    render();
+    dirty = false;
+    frame = requestAnimationFrame(loop);
   }
 
 
@@ -2652,7 +2877,7 @@
   }
 
   function stillAlive() {
-    if (stillAliveRunning || matrixRunning || snakeRunning || tetrisRunning || smashing || saverOn) return;
+    if (stillAliveRunning || matrixRunning || snakeRunning || tetrisRunning || lifeRunning || smashing || saverOn) return;
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2960,7 +3185,7 @@
 // snake
 
   function snakeGame() {
-    if (snakeRunning || matrixRunning || tetrisRunning) return;
+    if (snakeRunning || matrixRunning || tetrisRunning || lifeRunning) return;
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -3222,7 +3447,7 @@
 // tetris
 
   function tetrisGame() {
-    if (tetrisRunning || snakeRunning || matrixRunning || stillAliveRunning || saverOn || smashing) return;
+    if (tetrisRunning || snakeRunning || matrixRunning || lifeRunning || stillAliveRunning || saverOn || smashing) return;
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -4060,7 +4285,7 @@
   }
 
   function startScreensaver() {
-    if (saverOn || snakeRunning || matrixRunning || tetrisRunning || smashing || busy || stillAliveRunning) return false;
+    if (saverOn || snakeRunning || matrixRunning || tetrisRunning || lifeRunning || smashing || busy || stillAliveRunning) return false;
 
     const reduce =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -4392,7 +4617,7 @@
     }
 
     // fullscreen programs exit on the real keys, so send one
-    if (matrixRunning || stillAliveRunning || tetrisRunning) {
+    if (matrixRunning || stillAliveRunning || tetrisRunning || lifeRunning) {
       window.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true, cancelable: true })
       );
@@ -4536,7 +4761,7 @@
 
   screen.addEventListener('pointerdown', (event) => {
     if (event.pointerType !== 'touch' || !event.isPrimary) return;
-    if (snakeRunning || matrixRunning || tetrisRunning || saverOn || smashing) return;
+    if (snakeRunning || matrixRunning || tetrisRunning || lifeRunning || saverOn || smashing) return;
 
     touchId = event.pointerId;
     touchStart = event.clientY;
