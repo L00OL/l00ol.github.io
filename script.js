@@ -3578,6 +3578,7 @@
         controls.innerHTML = [
           `<div class="tk-stats">${stats}</div>`,
           `<div class="tk-next"><span class="tk-label">next ${nextType || ''}</span>\n${nextLines || ''}</div>`,
+          '<div class="tk-spacer"></div>',
           '<div class="tk-actions">',
           '  <span class="tk-btn" data-act="drop">[ slam ]</span>',
           '  <span class="tk-btn tk-btn-quit" data-act="quit">[ quit ]</span>',
