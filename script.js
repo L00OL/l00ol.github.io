@@ -2415,20 +2415,60 @@
               ['[ quit ]', 'quit']
             ];
         const gap = 8;
+        const rowGap = 6;
         const bh = fontSize + pad * 2;
         const widths = labels.map(([label]) => ctx.measureText(label).width + pad * 2);
-        const total = widths.reduce((sum, w) => sum + w, 0) + gap * (labels.length - 1);
-        const by = height - 8 - bh;
-        let bx = Math.max(8, (width - total) / 2);
-        labels.forEach(([label, action], index) => {
-          const w = widths[index];
-          footerHits.push({ x: bx, y: by, w, h: bh, action });
-          ctx.fillStyle = 'rgba(99, 102, 241, 0.16)';
-          ctx.fillRect(bx, by, w, bh);
-          ctx.fillStyle = '#e9eaff';
-          ctx.textAlign = 'center';
-          ctx.fillText(label, bx + w / 2, by + pad);
-          bx += w + gap;
+        const rowWidth = (items) =>
+          items.reduce((sum, item) => sum + widths[item], 0) + gap * (items.length - 1);
+        const all = labels.map((_, i) => i);
+        const maxRowWidth = Math.max(1, width - 16);
+        let rowGroups = [all];
+
+        if (rowWidth(all) > maxRowWidth) {
+          // try two centered rows first; wrap further only if still too wide
+          let best = null;
+          for (let split = 1; split < all.length; split++) {
+            const first = all.slice(0, split);
+            const second = all.slice(split);
+            const widest = Math.max(rowWidth(first), rowWidth(second));
+            if (widest <= maxRowWidth && (!best || widest < best.widest)) {
+              best = { rows: [first, second], widest };
+            }
+          }
+          if (best) {
+            rowGroups = best.rows;
+          } else {
+            rowGroups = [];
+            let current = [];
+            for (const item of all) {
+              const next = [...current, item];
+              if (current.length && rowWidth(next) > maxRowWidth) {
+                rowGroups.push(current);
+                current = [item];
+              } else {
+                current = next;
+              }
+            }
+            if (current.length) rowGroups.push(current);
+          }
+        }
+
+        const totalH = rowGroups.length * bh + rowGap * (rowGroups.length - 1);
+        let top = height - 8 - totalH;
+        rowGroups.forEach((group) => {
+          let bx = Math.max(8, (width - rowWidth(group)) / 2);
+          group.forEach((index) => {
+            const [label, action] = labels[index];
+            const w = widths[index];
+            footerHits.push({ x: bx, y: top, w, h: bh, action });
+            ctx.fillStyle = 'rgba(99, 102, 241, 0.16)';
+            ctx.fillRect(bx, top, w, bh);
+            ctx.fillStyle = '#e9eaff';
+            ctx.textAlign = 'center';
+            ctx.fillText(label, bx + w / 2, top + pad);
+            bx += w + gap;
+          });
+          top += bh + rowGap;
         });
       } else {
         // desktop: keyboard hints bottom-right
