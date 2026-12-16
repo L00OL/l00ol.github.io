@@ -2277,60 +2277,108 @@
 
       const pad = 6;
       const state = `${paused ? 'paused' : 'running'} · ${(140 / stepMs).toFixed(1)}x`;
-      const hud = `life  gen ${generations}  pop ${pop}  ${state}`;
-      const hudW = ctx.measureText(hud).width + pad * 2;
+
+      // HUD compacts and shrinks instead of overflowing on narrow screens
+      let hudFont = fontSize;
+      let hud = `life  gen ${generations}  pop ${pop}  ${state}`;
+      let hudW = ctx.measureText(hud).width + pad * 2;
+      if (hudW > width - 20) {
+        hud = `gen ${generations}  pop ${pop}  ${state}`;
+        hudW = ctx.measureText(hud).width + pad * 2;
+      }
+      if (hudW > width - 20) {
+        hudFont = Math.max(9, Math.round(fontSize * 0.8));
+        ctx.font = `${hudFont}px ${style.fontFamily}`;
+        hudW = ctx.measureText(hud).width + pad * 2;
+      }
       ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
-      ctx.fillRect(10, 8, hudW, fontSize + pad * 2);
+      ctx.fillRect(10, 8, hudW, hudFont + pad * 2);
       ctx.fillStyle = '#a5b4fc';
       ctx.fillText(hud, 10 + pad, 8 + pad);
+      ctx.font = `${fontSize}px ${style.fontFamily}`;
 
       footerHits = [];
       shareHit = null;
 
-      // share button only in edit mode; never overlaps the HUD
-      if (edit) {
+      // desktop edit mode: share button top-right, wrapping below the HUD if tight
+      if (edit && !coarse) {
         const label = '[ share ]';
         const w = ctx.measureText(label).width + pad * 2;
         const h = fontSize + pad * 2;
-        let x = 10 + hudW + 12;
-        if (x + w > width - 10) x = width - 10 - w;
-        shareHit = { x, y: 8, w, h };
+        let x = width - 10 - w;
+        let y = 8;
+        if (x < 10 + hudW + 12) y = 8 + hudFont + pad * 2 + 6;
+        shareHit = { x, y, w, h };
         ctx.fillStyle = 'rgba(99, 102, 241, 0.16)';
-        ctx.fillRect(x, 8, w, h);
+        ctx.fillRect(x, y, w, h);
         ctx.fillStyle = '#e9eaff';
         ctx.textAlign = 'center';
-        ctx.fillText(label, x + w / 2, 8 + pad);
+        ctx.fillText(label, x + w / 2, y + pad);
       }
 
       if (toastText) {
         ctx.textAlign = 'center';
         const tw = ctx.measureText(toastText).width + pad * 2;
-        const ty = 8 + fontSize + pad * 2 + 8;
+        const ty = 8 + hudFont + pad * 2 + 8;
         ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
         ctx.fillRect((width - tw) / 2, ty, tw, fontSize + pad * 2);
         ctx.fillStyle = '#e9eaff';
         ctx.fillText(toastText, width / 2, ty + pad);
       }
 
-      // bottom layer is the same for both modes; only the hint text differs
-      const hints = edit
-        ? paused
-          ? ['drag: draw · 1-5: stamps', 'space: run · n: step · s: share · c: clear · q: quit']
-          : ['+/-: speed · space: pause · q: quit']
-        : [coarse ? 'tap: quit' : 'q: quit'];
-      let hy = height - 8 - (fontSize + pad * 2);
-      hints
-        .slice()
-        .reverse()
-        .forEach((line) => {
-          const hintW = ctx.measureText(line).width + pad * 2;
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
-          ctx.fillRect(width - 10 - hintW, hy, hintW, fontSize + pad * 2);
-          ctx.fillStyle = '#6366f1';
-          ctx.textAlign = 'right';
-          ctx.fillText(line, width - 10 - pad, hy + pad);
-          hy -= fontSize + pad * 2 + 2;
+      if (coarse) {
+        // touch: one bottom bar for both modes; edit just adds its tools
+        const labels = edit
+          ? [
+              [paused ? '[ run ]' : '[ pause ]', 'run'],
+              ['[ clear ]', 'clear'],
+              ['[ share ]', 'share'],
+              ['[ - ]', 'slower'],
+              ['[ + ]', 'faster'],
+              ['[ quit ]', 'quit']
+            ]
+          : [
+              ['[ - ]', 'slower'],
+              ['[ + ]', 'faster'],
+              ['[ quit ]', 'quit']
+            ];
+        const gap = 8;
+        const bh = fontSize + pad * 2;
+        const widths = labels.map(([label]) => ctx.measureText(label).width + pad * 2);
+        const total = widths.reduce((sum, w) => sum + w, 0) + gap * (labels.length - 1);
+        const by = height - 8 - bh;
+        let bx = Math.max(8, (width - total) / 2);
+        labels.forEach(([label, action], index) => {
+          const w = widths[index];
+          footerHits.push({ x: bx, y: by, w, h: bh, action });
+          ctx.fillStyle = 'rgba(99, 102, 241, 0.16)';
+          ctx.fillRect(bx, by, w, bh);
+          ctx.fillStyle = '#e9eaff';
+          ctx.textAlign = 'center';
+          ctx.fillText(label, bx + w / 2, by + pad);
+          bx += w + gap;
         });
+      } else {
+        // desktop: keyboard hints bottom-right
+        const hints = edit
+          ? paused
+            ? ['drag: draw · 1-5: stamps', 'space: run · n: step · s: share · c: clear · q: quit']
+            : ['+/-: speed · space: pause · q: quit']
+          : ['+/-: speed · q: quit'];
+        let hy = height - 8 - (fontSize + pad * 2);
+        hints
+          .slice()
+          .reverse()
+          .forEach((line) => {
+            const hintW = ctx.measureText(line).width + pad * 2;
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+            ctx.fillRect(width - 10 - hintW, hy, hintW, fontSize + pad * 2);
+            ctx.fillStyle = '#6366f1';
+            ctx.textAlign = 'right';
+            ctx.fillText(line, width - 10 - pad, hy + pad);
+            hy -= fontSize + pad * 2 + 2;
+          });
+      }
     }
 
     function stop() {
@@ -2343,8 +2391,7 @@
       input.disabled = false;
 
       window.removeEventListener('keydown', onStopKey);
-      window.removeEventListener('resize', stop);
-      terminal.removeEventListener('pointerdown', onStopPointer);
+      window.removeEventListener('resize', onResize);
 
       setTimeout(() => input.focus(), 0);
       lifeRunning = false;
@@ -2357,6 +2404,19 @@
       if (event.key === 'Escape' || (event.ctrlKey && keyC) || keyQ) {
         event.preventDefault();
         stop();
+        return;
+      }
+      // speed works in both modes
+      if (event.key === '+' || event.key === '=' || event.code === 'Equal' || event.code === 'NumpadAdd') {
+        event.preventDefault();
+        stepMs = Math.max(40, stepMs - 20);
+        dirty = true;
+        return;
+      }
+      if (event.key === '-' || event.key === '_' || event.code === 'Minus' || event.code === 'NumpadSubtract') {
+        event.preventDefault();
+        stepMs = Math.min(600, stepMs + 20);
+        dirty = true;
         return;
       }
       if (!edit || event.repeat) return;
@@ -2379,18 +2439,6 @@
         }
         return;
       }
-      if (event.key === '+' || event.key === '=' || event.code === 'Equal' || event.code === 'NumpadAdd') {
-        event.preventDefault();
-        stepMs = Math.max(40, stepMs - 20);
-        dirty = true;
-        return;
-      }
-      if (event.key === '-' || event.key === '_' || event.code === 'Minus' || event.code === 'NumpadSubtract') {
-        event.preventDefault();
-        stepMs = Math.min(600, stepMs + 20);
-        dirty = true;
-        return;
-      }
       const stamp = LIFE_STAMPS[event.code];
       if (stamp && paused) {
         event.preventDefault();
@@ -2403,12 +2451,7 @@
       }
     }
 
-    function onStopPointer() {
-      stop();
-    }
-
     canvas.addEventListener('pointerdown', (event) => {
-      if (!edit) return;
       event.preventDefault();
       const point = canvasPoint(event);
       if (
@@ -2446,6 +2489,7 @@
         }
         return;
       }
+      if (!edit) return;
       if (!paused) return;
       const cell = cellAt(point);
       if (!cell) return;
@@ -2515,13 +2559,12 @@
     input.blur();
 
     window.addEventListener('keydown', onStopKey);
-    window.addEventListener('resize', () => {
+    const onResize = () => {
       const t = document.querySelector('.terminal');
-      if (t && Math.abs(t.clientWidth - width) <= 1 && Math.abs(t.clientHeight - height) <= 1) return;
+      if (t && Math.abs(t.clientWidth - width) <= 1 && Math.abs(t.clientHeight - titlebarH - height) <= 1) return;
       stop();
-    });
-    // in edit mode taps draw, so quitting goes through the on-screen button
-    if (coarse && !edit) terminal.addEventListener('pointerdown', onStopPointer);
+    };
+    window.addEventListener('resize', onResize);
 
     render();
     dirty = false;
@@ -4626,11 +4669,13 @@
     input.disabled = true;
     input.blur();
 
+    const startW = terminalEl.clientWidth;
+    const startH = terminalEl.clientHeight;
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('resize', () => {
       const t = document.querySelector('.terminal');
-      if (t && Math.abs(t.clientWidth - width) <= 1 && Math.abs(t.clientHeight - (height + titlebarH)) <= 1) return;
+      if (t && Math.abs(t.clientWidth - startW) <= 1 && Math.abs(t.clientHeight - startH) <= 1) return;
       stopResize();
     });
 
