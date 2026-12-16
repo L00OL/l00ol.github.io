@@ -812,7 +812,7 @@
         '<span class="dim">games</span>',
         helpLine('snake', '', 'eat the dots'),
         helpLine('tetris', '', 'stack the blocks'),
-        helpLine('life', '', 'conway\'s game of life')
+        helpLine('life', '[-e]', 'draw, then watch')
       ];
 
       // one row is taken by the prompt line itself
@@ -1195,8 +1195,9 @@
       return [];
     },
 
-    life() {
-      lifeGame();
+    life(args) {
+      const edit = Array.isArray(args) && args.some((a) => a === '-e' || a === '--edit');
+      lifeGame({ edit });
       return [];
     },
 
@@ -1816,7 +1817,8 @@
 
 // conway's game of life
 
-  function lifeGame() {
+  function lifeGame(options = {}) {
+    const edit = !!options.edit;
     if (lifeRunning || matrixRunning || snakeRunning || tetrisRunning || stillAliveRunning || saverOn || smashing) return;
 
     const reduce =
@@ -1831,6 +1833,8 @@
     const terminal = document.querySelector('.terminal');
     const canvas = document.createElement('canvas');
     canvas.className = 'life-screen';
+    canvas.setAttribute('aria-hidden', 'true');
+    if (edit) canvas.style.cursor = 'crosshair';
     terminal.appendChild(canvas);
 
     const ctx = canvas.getContext('2d');
@@ -1875,16 +1879,68 @@
       trail.fill(0);
     }
 
-    seed();
+    // edit mode starts as an empty board you draw before running
+    if (!edit) seed();
 
     let generations = 0;
     let pop = 0;
+    let paused = edit;
     let stopped = false;
     let frame = 0;
     let last = 0;
     let acc = 0;
     let dirty = true;
+    let drawing = false;
+    let paintValue = 1;
+    let lastCell = null;
+    let footerHits = [];
     const STEP_MS = 140;
+
+    const canvasPoint = (event) => {
+      const rect = canvas.getBoundingClientRect();
+      return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    };
+
+    function cellAt(point) {
+      const x = Math.floor((point.x - offX) / cellPx);
+      const y = Math.floor((point.y - offY) / cellPx);
+      if (x < 0 || x >= cols || y < 0 || y >= rows) return null;
+      return { x, y, i: y * cols + x };
+    }
+
+    function setCell(i, value) {
+      if (alive[i] === value) return;
+      alive[i] = value;
+      age[i] = 0;
+      trail[i] = value ? 0 : 1;
+      pop = Math.max(0, pop + (value ? 1 : -1));
+      dirty = true;
+    }
+
+    function paintLine(from, to, value) {
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const steps = Math.max(Math.abs(dx), Math.abs(dy));
+      if (!steps) {
+        setCell(to.i, value);
+        return;
+      }
+      for (let s = 1; s <= steps; s++) {
+        setCell(
+          Math.round(from.y + (dy * s) / steps) * cols + Math.round(from.x + (dx * s) / steps),
+          value
+        );
+      }
+    }
+
+    function clearBoard() {
+      alive.fill(0);
+      age.fill(0);
+      trail.fill(0);
+      pop = 0;
+      paused = true;
+      dirty = true;
+    }
 
     // one generation, wrapped at the edges (a torus universe)
     function step() {
@@ -1918,8 +1974,13 @@
       }
       alive.set(next);
       generations++;
-      // don't let the universe die out: reseed when it gets too sparse
-      if (pop < Math.max(8, Math.floor(cols * rows * 0.012))) seed();
+      if (edit) {
+        // drawn boards are sacred: just pause when everything dies
+        if (pop === 0) paused = true;
+      } else if (pop < Math.max(8, Math.floor(cols * rows * 0.012))) {
+        // don't let the ambient universe die out: reseed when too sparse
+        seed();
+      }
       dirty = true;
     }
 
@@ -1943,6 +2004,10 @@
             if (t > 0.05) {
               ctx.fillStyle = `rgba(99, 102, 241, ${(t * 0.22).toFixed(2)})`;
               ctx.fillRect(px, py, dot, dot);
+            } else if (edit) {
+              // faint dot grid, like graph paper
+              ctx.fillStyle = 'rgba(99, 102, 241, 0.18)';
+              ctx.fillRect(px + Math.floor(cellPx / 2) - 1, py + Math.floor(cellPx / 2) - 1, 1, 1);
             }
           }
         }
@@ -1953,15 +2018,56 @@
       ctx.textAlign = 'left';
 
       const pad = 6;
-      const hud = `life  gen ${generations}  pop ${pop}`;
+      let hud = `life  gen ${generations}  pop ${pop}`;
+      if (edit) hud += paused ? '  paused' : '  running';
       const hudW = ctx.measureText(hud).width + pad * 2;
       ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
       ctx.fillRect(10, 8, hudW, fontSize + pad * 2);
       ctx.fillStyle = '#a5b4fc';
       ctx.fillText(hud, 10 + pad, 8 + pad);
 
+      footerHits = [];
+
+      if (coarse && edit) {
+        const labels = paused
+          ? [['[ run ]', 'run'], ['[ clear ]', 'clear'], ['[ quit ]', 'quit']]
+          : [['[ pause ]', 'run'], ['[ clear ]', 'clear'], ['[ quit ]', 'quit']];
+        const gap = 10;
+        const bh = fontSize + pad * 2;
+        const widths = labels.map(([label]) => ctx.measureText(label).width + pad * 2);
+        const total = widths.reduce((sum, w) => sum + w, 0) + gap * (labels.length - 1);
+        const by = height - 8 - bh;
+        let bx = Math.max(8, (width - total) / 2);
+
+        labels.forEach(([label, action], index) => {
+          const w = widths[index];
+          footerHits.push({ x: bx, y: by, w, h: bh, action });
+          ctx.fillStyle = 'rgba(99, 102, 241, 0.16)';
+          ctx.fillRect(bx, by, w, bh);
+          ctx.fillStyle = '#e9eaff';
+          ctx.textAlign = 'center';
+          ctx.fillText(label, bx + w / 2, by + pad);
+          bx += w + gap;
+        });
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#7f86a8';
+        ctx.fillText(
+          paused ? 'drag to draw' : 'drag to draw when paused',
+          width / 2,
+          by - fontSize - pad
+        );
+        return;
+      }
+
       ctx.textAlign = 'right';
-      const hint = coarse ? 'tap: quit' : 'q: quit';
+      const hint = edit
+        ? paused
+          ? 'drag: draw · space: run · c: clear · q: quit'
+          : 'space: pause · q: quit'
+        : coarse
+          ? 'tap: quit'
+          : 'q: quit';
       const hintW = ctx.measureText(hint).width + pad * 2;
       const hy = height - 8 - (fontSize + pad * 2);
       ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
@@ -1994,6 +2100,19 @@
       if (event.key === 'Escape' || (event.ctrlKey && keyC) || keyQ) {
         event.preventDefault();
         stop();
+        return;
+      }
+      if (!edit || event.repeat) return;
+      if (event.code === 'Space' || event.key === ' ') {
+        event.preventDefault();
+        paused = !paused;
+        acc = 0;
+        dirty = true;
+        return;
+      }
+      if (keyC) {
+        event.preventDefault();
+        clearBoard();
       }
     }
 
@@ -2001,16 +2120,84 @@
       stop();
     }
 
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!edit) return;
+      event.preventDefault();
+      const point = canvasPoint(event);
+      const button = footerHits.find(
+        (b) =>
+          point.x >= b.x &&
+          point.x <= b.x + b.w &&
+          point.y >= b.y &&
+          point.y <= b.y + b.h
+      );
+      if (button) {
+        if (button.action === 'quit') stop();
+        else if (button.action === 'clear') clearBoard();
+        else if (button.action === 'run') {
+          paused = !paused;
+          acc = 0;
+          dirty = true;
+        }
+        return;
+      }
+      if (!paused) return;
+      const cell = cellAt(point);
+      if (!cell) return;
+      drawing = true;
+      paintValue = alive[cell.i] ? 0 : 1;
+      setCell(cell.i, paintValue);
+      lastCell = cell;
+      try {
+        canvas.setPointerCapture(event.pointerId);
+      } catch {
+        // capture is an optimisation, not a requirement
+      }
+    });
+
+    canvas.addEventListener('pointermove', (event) => {
+      if (!drawing || !edit || !paused) return;
+      event.preventDefault();
+      const cell = cellAt(canvasPoint(event));
+      if (!cell) {
+        lastCell = null;
+        return;
+      }
+      if (lastCell) paintLine(lastCell, cell, paintValue);
+      else setCell(cell.i, paintValue);
+      lastCell = cell;
+    });
+
+    function endDraw(event) {
+      if (!drawing) return;
+      drawing = false;
+      lastCell = null;
+      try {
+        canvas.releasePointerCapture(event.pointerId);
+      } catch {
+        // optional
+      }
+    }
+
+    canvas.addEventListener('pointerup', endDraw);
+    canvas.addEventListener('pointercancel', endDraw);
+
     function loop(now) {
       if (stopped) return;
 
       const dt = last ? Math.min(120, now - last) : 0;
       last = now;
-      acc += dt;
-      while (acc >= STEP_MS) {
-        step();
-        acc -= STEP_MS;
+
+      if (paused) {
+        acc = 0;
+      } else {
+        acc += dt;
+        while (acc >= STEP_MS) {
+          step();
+          acc -= STEP_MS;
+        }
       }
+
       if (dirty) {
         render();
         dirty = false;
@@ -2024,7 +2211,8 @@
 
     window.addEventListener('keydown', onStopKey);
     window.addEventListener('resize', stop);
-    if (coarse) terminal.addEventListener('pointerdown', onStopPointer);
+    // in edit mode taps draw, so quitting goes through the on-screen button
+    if (coarse && !edit) terminal.addEventListener('pointerdown', onStopPointer);
 
     render();
     dirty = false;
