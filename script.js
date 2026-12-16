@@ -2317,60 +2317,24 @@
       }
 
       // bottom layer is the same for both modes; only the hint text differs
-      if (coarse && edit) {
-        const labels = [
-          [paused ? '[ run ]' : '[ pause ]', 'run'],
-          ['[ clear ]', 'clear'],
-          ['[ share ]', 'share'],
-          ['[ - ]', 'slower'],
-          ['[ + ]', 'faster'],
-          ['[ quit ]', 'quit']
-        ];
-        const gap = 8;
-        const bh = fontSize + pad * 2;
-        const widths = labels.map(([label]) => ctx.measureText(label).width + pad * 2);
-        const total = widths.reduce((sum, w) => sum + w, 0) + gap * (labels.length - 1);
-        const by = height - 8 - bh;
-        let bx = Math.max(8, (width - total) / 2);
-
-        labels.forEach(([label, action], index) => {
-          const w = widths[index];
-          footerHits.push({ x: bx, y: by, w, h: bh, action });
-          ctx.fillStyle = 'rgba(99, 102, 241, 0.16)';
-          ctx.fillRect(bx, by, w, bh);
-          ctx.fillStyle = '#e9eaff';
-          ctx.textAlign = 'center';
-          ctx.fillText(label, bx + w / 2, by + pad);
-          bx += w + gap;
+      const hints = edit
+        ? paused
+          ? ['drag: draw · 1-5: stamps', 'space: run · n: step · s: share · c: clear · q: quit']
+          : ['+/-: speed · space: pause · q: quit']
+        : [coarse ? 'tap: quit' : 'q: quit'];
+      let hy = height - 8 - (fontSize + pad * 2);
+      hints
+        .slice()
+        .reverse()
+        .forEach((line) => {
+          const hintW = ctx.measureText(line).width + pad * 2;
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+          ctx.fillRect(width - 10 - hintW, hy, hintW, fontSize + pad * 2);
+          ctx.fillStyle = '#6366f1';
+          ctx.textAlign = 'right';
+          ctx.fillText(line, width - 10 - pad, hy + pad);
+          hy -= fontSize + pad * 2 + 2;
         });
-
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#7f86a8';
-        ctx.fillText(
-          `${state} · ${paused ? 'drag to draw' : 'pause to draw'}`,
-          width / 2,
-          by - fontSize - pad
-        );
-      } else {
-        const hints = edit
-          ? paused
-            ? ['drag: draw · 1-5: stamps', 'space: run · n: step · s: share · c: clear · q: quit']
-            : ['+/-: speed · space: pause · q: quit']
-          : [coarse ? 'tap: quit' : 'q: quit'];
-        let hy = height - 8 - (fontSize + pad * 2);
-        hints
-          .slice()
-          .reverse()
-          .forEach((line) => {
-            const hintW = ctx.measureText(line).width + pad * 2;
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
-            ctx.fillRect(width - 10 - hintW, hy, hintW, fontSize + pad * 2);
-            ctx.fillStyle = '#6366f1';
-            ctx.textAlign = 'right';
-            ctx.fillText(line, width - 10 - pad, hy + pad);
-            hy -= fontSize + pad * 2 + 2;
-          });
-      }
     }
 
     function stop() {
