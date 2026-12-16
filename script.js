@@ -767,7 +767,7 @@
         snake: ['usage: snake', 'start Snake; use arrow keys or WASD; q or Esc to quit'],
         tetris: ['usage: tetris', 'start Tetris; use arrow keys; q or Esc to quit'],
         life: [
-          'usage: life [-e] [pattern]',
+          'usage: life [-e] [pat]',
           '',
           "Conway's Game of Life.",
           '',
@@ -881,7 +881,7 @@
         '<span class="dim">games</span>',
         helpLine('snake', '', 'eat the dots'),
         helpLine('tetris', '', 'stack the blocks'),
-        helpLine('life', wide ? '[-e] [pattern]' : '[-e]', 'watch cells evolve')
+        helpLine('life', wide ? '[-e] [pat]' : '[-e]', 'watch cells evolve')
       ];
 
       // one row is taken by the prompt line itself
