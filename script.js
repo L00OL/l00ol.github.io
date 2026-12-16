@@ -873,7 +873,7 @@
         helpLine('cmatrix', '', 'indigo rain'),
         helpLine('clear', '', 'clear the screen'),
         helpLine('date', '', 'current time'),
-        helpLine('help', '[-a]', 'this list')
+        helpLine('help', '[-a] [cmd]', 'command help')
       ];
 
       const wide = maxChars >= 60;
