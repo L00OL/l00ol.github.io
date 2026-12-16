@@ -26,6 +26,14 @@
       return window.location.href;
     }
   })();
+  const SCRIPT_QUERY = (() => {
+    try {
+      const src = document.currentScript && document.currentScript.src;
+      return src ? new URL(src).search : '';
+    } catch {
+      return '';
+    }
+  })();
   const assetUrl = (path) => new URL(path, SCRIPT_BASE).href;
 
   const ART = [
@@ -88,10 +96,14 @@
             '  cat index.html\n' +
             '  cat style.css\n' +
             '  cat script.js\n' +
+            '  cat mandelbrot.js\n' +
+            '  cat mandelbrot-worker.js\n' +
             '  cat site.webmanifest\n',
           'index.html': source('index.html'),
           'style.css': source('style.css'),
           'script.js': source('script.js'),
+          'mandelbrot.js': source('mandelbrot.js'),
+          'mandelbrot-worker.js': source('mandelbrot-worker.js'),
           '404.html': source('404.html'),
           'site.webmanifest': source('site.webmanifest'),
           'setup.md': source('setup.md'),
@@ -463,13 +475,17 @@
     return origin && origin !== 'null' ? origin : CANONICAL_ORIGIN;
   }
 
-  function shareUrl(command) {
+  function shareWithHash(hash) {
     const where = window.location || {};
     const actualOrigin = where.origin;
     const hasOrigin = actualOrigin && actualOrigin !== 'null';
     const origin = hasOrigin ? actualOrigin : CANONICAL_ORIGIN;
     const path = hasOrigin ? where.pathname || '/' : '/';
-    return `${origin}${path}#${encodeURIComponent(command)}`;
+    return `${origin}${path}#${hash}`;
+  }
+
+  function shareUrl(command) {
+    return shareWithHash(encodeURIComponent(command));
   }
 
   function hashCommand() {
@@ -479,11 +495,16 @@
     // Shared Game of Life boards use the hash as board data, not a command.
     if (raw.startsWith('#life=')) return 'life';
 
+    let decoded;
     try {
-      return decodeURIComponent(raw.slice(1)).trim();
+      decoded = decodeURIComponent(raw.slice(1)).trim();
     } catch {
-      return raw.slice(1).trim();
+      decoded = raw.slice(1).trim();
     }
+
+    // Shared Mandelbrot views keep their data in the hash too.
+    if (decoded.startsWith('mandelbrot=')) return 'mandelbrot';
+    return decoded;
   }
 
   const quoteArg = (arg) => (/\s/.test(arg) ? `"${arg}"` : arg);
@@ -595,6 +616,7 @@
   let tetrisRunning = false;
   let lifeRunning = false;
   let stillAliveRunning = false;
+  let mandelbrotRunning = false;
   let saverOn = false;
   let smashing = false;
   let konami = [];
@@ -606,6 +628,7 @@
       tetrisRunning ||
       lifeRunning ||
       stillAliveRunning ||
+      mandelbrotRunning ||
       saverOn ||
       smashing ||
       !!yesTimer
@@ -820,6 +843,68 @@
     a: 'all'
   };
 
+  let mandelbrotScriptPromise = null;
+
+  function loadMandelbrotScript() {
+    const ready = () =>
+      !!window.ZerozeroMandelbrot && typeof window.ZerozeroMandelbrot.open === 'function';
+
+    if (ready()) return Promise.resolve(true);
+    if (mandelbrotScriptPromise) return mandelbrotScriptPromise;
+
+    mandelbrotScriptPromise = new Promise((resolve) => {
+      const script = document.createElement('script');
+      script.src = assetUrl(`mandelbrot.js${SCRIPT_QUERY}`);
+      script.async = true;
+      let settled = false;
+      let timer = 0;
+
+      const finish = (loaded) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        script.removeEventListener('load', onLoad);
+        script.removeEventListener('error', onError);
+        const ok = loaded && ready();
+        if (!ok) {
+          mandelbrotScriptPromise = null;
+          script.remove();
+        }
+        resolve(ok);
+      };
+      const onLoad = () => finish(true);
+      const onError = () => finish(false);
+
+      timer = setTimeout(() => finish(false), FETCH_TIMEOUT_MS);
+      script.addEventListener('load', onLoad);
+      script.addEventListener('error', onError);
+      (document.head || document.documentElement).appendChild(script);
+    });
+
+    return mandelbrotScriptPromise;
+  }
+
+  function openMandelbrotExplorer() {
+    const api = window.ZerozeroMandelbrot;
+    if (!api || typeof api.open !== 'function') return false;
+
+    mandelbrotRunning = true;
+    let opened = false;
+    try {
+      opened = api.open({
+        onExit: () => {
+          mandelbrotRunning = false;
+        },
+        shareUrl: (hash) => shareWithHash(hash),
+        copy: copyText
+      });
+    } catch {
+      opened = false;
+    }
+    if (!opened) mandelbrotRunning = false;
+    return !!opened;
+  }
+
 // commands
 
   function yesFlood(payload) {
@@ -873,6 +958,18 @@
         links: ['usage: links [--category | -short | --all]', 'show links; run links alone to list categories'],
         cmatrix: ['usage: cmatrix', 'start the Matrix screensaver; press q or Esc to stop'],
         matrix: ['usage: matrix', 'alias of cmatrix'],
+        mandelbrot: [
+          'usage: mandelbrot',
+          '',
+          'Mandelbrot set explorer.',
+          '',
+          'controls:',
+          '  drag / arrows / WASD   pan',
+          '  wheel / +/-            zoom',
+          '  0 / r                  reset view',
+          '  c / [ share ]          copy share link',
+          '  q / esc / ctrl+c       quit'
+        ],
         clear: ['usage: clear', 'clear terminal output'],
         date: ['usage: date', 'display the current date and time'],
         snake: ['usage: snake', 'start Snake; use arrow keys or WASD; q or Esc to quit'],
@@ -983,6 +1080,7 @@
         helpLine('about', '', 'a few words'),
         helpLine('links', '[-<cat>]', 'links by category'),
         helpLine('cmatrix', '', 'indigo rain'),
+        helpLine('mandelbrot', '', 'explore a fractal'),
         helpLine('clear', '', 'clear the screen'),
         helpLine('date', '', 'current time'),
         helpLine('help', '[-a] [cmd]', 'command help')
@@ -1367,6 +1465,22 @@
     cmatrix() {
       matrixRain();
       return [];
+    },
+
+    mandelbrot() {
+      const launch = () => {
+        if (!openMandelbrotExplorer()) return [msg('mandelbrot: could not start explorer')];
+        return [];
+      };
+
+      if (window.ZerozeroMandelbrot && typeof window.ZerozeroMandelbrot.open === 'function') {
+        return launch();
+      }
+
+      return loadMandelbrotScript().then((loaded) => {
+        if (!loaded) return [msg('mandelbrot: could not load explorer')];
+        return launch();
+      });
     },
 
     snake() {
@@ -5460,7 +5574,7 @@
     }
 
     // fullscreen programs exit on the real keys, so send one
-    if (matrixRunning || stillAliveRunning || tetrisRunning || lifeRunning) {
+    if (matrixRunning || stillAliveRunning || tetrisRunning || lifeRunning || mandelbrotRunning) {
       window.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true, cancelable: true })
       );
@@ -5605,7 +5719,7 @@
 
   screen.addEventListener('pointerdown', (event) => {
     if (event.pointerType !== 'touch' || !event.isPrimary) return;
-    if (snakeRunning || matrixRunning || tetrisRunning || lifeRunning || saverOn || smashing) return;
+    if (snakeRunning || matrixRunning || tetrisRunning || lifeRunning || mandelbrotRunning || saverOn || smashing) return;
 
     touchId = event.pointerId;
     touchStart = event.clientY;

@@ -160,6 +160,18 @@ body {
   touch-action: none;
 }
 
+.mandelbrot-screen {
+  position: absolute;
+  top: 34px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  display: block;
+  background: #000;
+  touch-action: none;
+}
+
 .tetris-screen {
   position: absolute;
   top: 34px;
@@ -300,7 +312,8 @@ body {
 
 .terminal.snake .prompt-line,
 .terminal.tetris .prompt-line,
-.terminal.life .prompt-line {
+.terminal.life .prompt-line,
+.terminal.mandelbrot .prompt-line {
   opacity: 0;
   pointer-events: none;
 }
@@ -360,7 +373,8 @@ body {
 
 .terminal.matrix .keybar,
 .terminal.snake .keybar,
-.terminal.tetris .keybar {
+.terminal.tetris .keybar,
+.terminal.mandelbrot .keybar {
   opacity: 0;
   pointer-events: none;
 }
@@ -736,6 +750,7 @@ html.caps-lock {
 /* Keep game surfaces from selecting text or opening iOS text callouts. */
 .snake-screen,
 .life-screen,
+.mandelbrot-screen,
 .tetris-screen,
 .tetris-text,
 .tetris-controls {
