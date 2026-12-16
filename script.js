@@ -844,12 +844,14 @@
         maxChars >= 60
           ? [
               '<span class="dim">history: ↑ / ↓    autocomplete: tab    scroll: wheel / pgup / pgdn</span>',
+              '<span class="dim">help <cmd>   command help</span>',
               ''
             ]
           : [
               '<span class="dim">history: ↑ / ↓</span>',
               '<span class="dim">autocomplete: tab</span>',
               '<span class="dim">scroll: wheel / pgup / pgdn</span>',
+              '<span class="dim">help <cmd>   command help</span>',
               ''
             ];
 
@@ -1877,7 +1879,11 @@
     }
 
     window.addEventListener('keydown', onStopKey);
-    window.addEventListener('resize', stop);
+    window.addEventListener('resize', () => {
+      const t = document.querySelector('.terminal');
+      if (t && t.clientWidth === width && t.clientHeight === height) return;
+      stop();
+    });
     if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
       terminal.addEventListener('pointerdown', stop);
     }
@@ -2292,7 +2298,8 @@
         const label = '[ share ]';
         const w = ctx.measureText(label).width + pad * 2;
         const h = fontSize + pad * 2;
-        const x = Math.max(10 + hudW + 12, width - 10 - w);
+        let x = 10 + hudW + 12;
+        if (x + w > width - 10) x = width - 10 - w;
         shareHit = { x, y: 8, w, h };
         ctx.fillStyle = 'rgba(99, 102, 241, 0.16)';
         ctx.fillRect(x, 8, w, h);
@@ -2313,10 +2320,15 @@
 
       // bottom layer is the same for both modes; only the hint text differs
       if (coarse && edit) {
-        const labels = paused
-          ? [['[ run ]', 'run'], ['[ clear ]', 'clear'], ['[ quit ]', 'quit']]
-          : [['[ pause ]', 'run'], ['[ clear ]', 'clear'], ['[ quit ]', 'quit']];
-        const gap = 10;
+        const labels = [
+          [paused ? '[ run ]' : '[ pause ]', 'run'],
+          ['[ clear ]', 'clear'],
+          ['[ share ]', 'share'],
+          ['[ - ]', 'slower'],
+          ['[ + ]', 'faster'],
+          ['[ quit ]', 'quit']
+        ];
+        const gap = 8;
         const bh = fontSize + pad * 2;
         const widths = labels.map(([label]) => ctx.measureText(label).width + pad * 2);
         const total = widths.reduce((sum, w) => sum + w, 0) + gap * (labels.length - 1);
@@ -2465,6 +2477,14 @@
           paused = !paused;
           acc = 0;
           dirty = true;
+        } else if (button.action === 'share') {
+          shareBoard();
+        } else if (button.action === 'slower') {
+          stepMs = Math.min(600, stepMs + 20);
+          dirty = true;
+        } else if (button.action === 'faster') {
+          stepMs = Math.max(40, stepMs - 20);
+          dirty = true;
         }
         return;
       }
@@ -2537,7 +2557,11 @@
     input.blur();
 
     window.addEventListener('keydown', onStopKey);
-    window.addEventListener('resize', stop);
+    window.addEventListener('resize', () => {
+      const t = document.querySelector('.terminal');
+      if (t && t.clientWidth === width && t.clientHeight === height) return;
+      stop();
+    });
     // in edit mode taps draw, so quitting goes through the on-screen button
     if (coarse && !edit) terminal.addEventListener('pointerdown', onStopPointer);
 
@@ -3927,7 +3951,11 @@
     }
 
     window.addEventListener('keydown', onKey);
-    window.addEventListener('resize', stop);
+    window.addEventListener('resize', () => {
+      const t = document.querySelector('.terminal');
+      if (t && t.clientWidth === width && t.clientHeight === height + titlebarH + bottomH) return;
+      stop();
+    });
 
     let touchStartX = 0;
     let touchStartY = 0;
@@ -4642,7 +4670,11 @@
 
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('resize', stopResize);
+    window.addEventListener('resize', () => {
+      const t = document.querySelector('.terminal');
+      if (t && t.clientWidth === width && t.clientHeight === height + titlebarH) return;
+      stopResize();
+    });
 
     spawnPiece();
     render();
@@ -5778,13 +5810,25 @@
   const eggLines = bootEggs();
 
   const titleEl = document.querySelector('.title');
-  if (eggLines.length && titleEl) {
-    const plain = eggLines.map((l) => l.replace(/<[^>]+>/g, ''));
-    const origTitle = titleEl.textContent;
-    titleEl.textContent = plain.join(', ');
-    setTimeout(() => { titleEl.textContent = welcomeBack ? 'welcome back.' : origTitle; }, 8000);
-  } else if (welcomeBack && titleEl) {
-    titleEl.textContent = 'welcome back.';
+  const origTitle = titleEl ? titleEl.textContent : 'zerozero.lol';
+  let titleQueue = [];
+  if (eggLines.length) {
+    titleQueue = eggLines.map((l) => l.replace(/<[^>]+>/g, ''));
+  } else if (welcomeBack) {
+    titleQueue = ['welcome back.'];
+  }
+  if (titleQueue.length && titleEl) {
+    let idx = 0;
+    titleEl.textContent = titleQueue[0];
+    const eggTimer = setInterval(() => {
+      idx++;
+      if (idx >= titleQueue.length) {
+        clearInterval(eggTimer);
+        titleEl.textContent = origTitle;
+      } else {
+        titleEl.textContent = titleQueue[idx];
+      }
+    }, 2500);
   }
 
   if (window.__zerozero_is_404) {
