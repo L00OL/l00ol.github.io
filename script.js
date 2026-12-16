@@ -670,8 +670,28 @@
     render();
   }
 
-  function paint(view) {
-    viewport.innerHTML = view.map((row) => `<div class="row">${row}</div>`).join('');
+  let rowEls = [];
+  let rowStart = -1;
+  let pinned = false;
+  // While pinned, rowEls mirrors a suffix of rows; otherwise they only
+  // describe the last full render.
+
+  function paintView(view, start, pinnedBottom) {
+    const frag = document.createDocumentFragment();
+    const els = new Array(view.length);
+
+    for (let i = 0; i < view.length; i++) {
+      const el = document.createElement('div');
+      el.className = 'row';
+      el.innerHTML = view[i];
+      frag.appendChild(el);
+      els[i] = el;
+    }
+
+    viewport.replaceChildren(frag);
+    rowEls = els;
+    rowStart = start;
+    pinned = pinnedBottom;
   }
 
   function render() {
@@ -681,8 +701,9 @@
     const end = rows.length - offset;
     const atTop = end <= maxRows;
     const view = atTop ? rows.slice(0, maxRows) : rows.slice(end - maxRows, end);
+    const start = atTop ? 0 : end - maxRows;
 
-    paint(view);
+    paintView(view, start, offset === 0);
 
     if (viewport.getBoundingClientRect().height <= screenHeight + 0.5) return;
 
@@ -695,8 +716,7 @@
     while (low <= high) {
       const drop = (low + high) >> 1;
       const candidate = atTop ? view.slice(0, view.length - drop) : view.slice(drop);
-
-      paint(candidate);
+      paintView(candidate, atTop ? 0 : end - maxRows + drop, false);
 
       if (viewport.getBoundingClientRect().height <= screenHeight + 0.5) {
         best = drop;
@@ -706,13 +726,59 @@
       }
     }
 
-    paint(atTop ? view.slice(0, view.length - best) : view.slice(best));
+    paintView(
+      atTop ? view.slice(0, view.length - best) : view.slice(best),
+      atTop ? 0 : end - maxRows + best,
+      false
+    );
   }
 
   function write(...lines) {
-    for (const line of lines.flat()) rows.push(line);
+    const flat = lines.flat();
+    const prevCount = rows.length;
+    rows.push(...flat);
     if (rows.length > MAX_BUFFER) rows = rows.slice(-MAX_BUFFER);
     offset = 0;
+
+    // At the bottom, append instead of rebuilding the viewport. The DOM
+    // already holds a suffix of `rows`, so new lines can be appended and
+    // the oldest rows dropped as the viewport fills. This keeps `yes` and
+    // other streaming output from doing a full innerHTML rebuild every tick.
+    if (
+      pinned &&
+      rowEls.length > 0 &&
+      rowStart === prevCount - rowEls.length &&
+      rows.length === prevCount + flat.length
+    ) {
+      const frag = document.createDocumentFragment();
+      const added = [];
+
+      for (let i = prevCount; i < rows.length; i++) {
+        const el = document.createElement('div');
+        el.className = 'row';
+        el.innerHTML = rows[i];
+        frag.appendChild(el);
+        added.push(el);
+      }
+
+      const fit = Math.max(1, Math.floor(screenHeight / rowHeight));
+      if (added.length <= fit) {
+        const keepOld = fit - added.length;
+        while (rowEls.length > keepOld) {
+          rowStart++;
+          rowEls.shift().remove();
+        }
+
+        viewport.appendChild(frag);
+        rowEls.push(...added);
+
+        // Wrapped rows are taller than rowHeight; fall back to the measuring
+        // render rather than leaving the bottom clipped.
+        if (viewport.getBoundingClientRect().height > screenHeight + 0.5) render();
+        return;
+      }
+    }
+
     render();
   }
 
@@ -905,7 +971,7 @@
     return !!opened;
   }
 
-// commands
+  // commands
 
   function yesFlood(payload) {
     if (busy || modalRunning()) return;
@@ -2048,6 +2114,13 @@
 
     const drops = Array.from({ length: cols }, () => spawn(false));
 
+    // Prebuild trail colors so the animation loop doesn't allocate a string
+    // for every cell on every frame.
+    const trailColors = Array.from({ length: 24 }, (_, len) =>
+      Array.from({ length: len }, (_, i) =>
+        `rgba(99, 102, 241, ${Math.max(0.3, 1 - i / len).toFixed(3)})`)
+    );
+
     ctx.font = `${fontSize}px ${style.fontFamily}`;
     ctx.textBaseline = 'top';
     ctx.fillStyle = '#000';
@@ -2111,10 +2184,7 @@
           const y = head - i;
           if (y < 0 || y >= rows) continue;
 
-          ctx.fillStyle =
-            i === 0
-              ? '#e9eaff'
-              : `rgba(99, 102, 241, ${Math.max(0.3, 1 - i / drop.trail.length)})`;
+          ctx.fillStyle = i === 0 ? '#e9eaff' : trailColors[drop.trail.length][i];
           ctx.fillText(drop.trail[i], x * cellW, y * cellH);
         }
 
@@ -2492,6 +2562,9 @@
       dirty = true;
     }
 
+    const lifeTrailColors = Array.from({ length: 64 }, (_, i) =>
+      `rgba(99, 102, 241, ${((i / 64) * 0.22).toFixed(2)})`);
+
     function render() {
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, width, height);
@@ -2510,7 +2583,7 @@
           } else {
             const t = trail[i];
             if (t > 0.05) {
-              ctx.fillStyle = `rgba(99, 102, 241, ${(t * 0.22).toFixed(2)})`;
+              ctx.fillStyle = lifeTrailColors[Math.min(63, Math.floor(t * 64))];
               ctx.fillRect(px, py, dot, dot);
             }
           }
@@ -3841,7 +3914,7 @@
           due = Math.min(text.length, Math.floor((now - starts[idx]) / step) + 1);
         }
         if (due > shown) {
-          span.textContent += text.slice(shown, due);
+          span.appendChild(document.createTextNode(text.slice(shown, due)));
           shown = due;
         }
 

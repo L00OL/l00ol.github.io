@@ -148,18 +148,7 @@ body {
   display: block;
 }
 
-.life-screen {
-  position: absolute;
-  top: 34px;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 10;
-  display: block;
-  background: #000;
-  touch-action: none;
-}
-
+.life-screen,
 .mandelbrot-screen {
   position: absolute;
   top: 34px;
