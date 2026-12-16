@@ -43,7 +43,7 @@
   ];
 
 // library of babel
-  const LIBRARY_PHRASES = [
+  const BABEL_PHRASES = [
     'the library is infinite and mostly empty',
     'every book is a copy of every other book, badly',
     'i found a book about finding books',
@@ -78,7 +78,7 @@
     'babel called it infinite; i call it a filing system'
   ];
 
-  const LIBRARY_FILLER_WORDS = [
+  const BABEL_FILLER_WORDS = [
     'the', 'a', 'an', 'archive', 'shelf', 'shelves', 'light', 'room', 'rooms',
     'book', 'books', 'page', 'pages', 'silent', 'paper', 'spine', 'reader',
     'readers', 'catalog', 'index', 'harbor', 'signal', 'glass', 'dust', 'line',
@@ -91,30 +91,30 @@
     'soft', 'cold', 'warm', 'deep', 'wide'
   ];
 
-  const LIBRARY_TITLE_ADJ = [
+  const BABEL_TITLE_ADJ = [
     'Silent', 'Empty', 'Infinite', 'Forgotten', 'Borrowed', 'Second', 'Hidden',
     'Paper', 'Electric', 'Quiet', 'Lost', 'Repeated', 'Finite', 'Late', 'Small',
     'Grand', 'Pale', 'Warm', 'Broken', 'Common', 'Other', 'Next', 'Final', 'Almost'
   ];
 
-  const LIBRARY_TITLE_NOUN = [
+  const BABEL_TITLE_NOUN = [
     'Library', 'Archive', 'Catalog', 'Index', 'Atlas', 'Museum', 'Stacks', 'Room',
     'Spiral', 'Voice', 'Shadow', 'Map', 'Garden', 'Terminal', 'Signal',
     'Inventory', 'Folio', 'Codex', 'Desk', 'Stair', 'Reading Room', 'Stack'
   ];
 
-  const LIBRARY_TITLE_PLACE = [
+  const BABEL_TITLE_PLACE = [
     'of Silence', 'of Ash', 'of the Second Floor', 'of Locked Rooms',
     'of Every Version', 'of Late Arrivals', 'of Small Print', 'of the Future',
     'of Other Copies', 'of the Unread', 'of Lost Signals', 'of Dust'
   ];
 
-  const LIBRARY_TITLE_PLACE2 = [
+  const BABEL_TITLE_PLACE2 = [
     'the Archive', 'the Stacks', 'the Reading Room', 'the Next Wing',
     'the Fire Exit', 'the Map Room', 'the Night Desk', 'the Broken Elevator'
   ];
 
-  function libraryRng(seed) {
+  function babelRng(seed) {
     let state = seed >>> 0;
     return () => {
       state = (state + 0x6d2b79f5) >>> 0;
@@ -125,11 +125,11 @@
     };
   }
 
-  function libraryPick(list, random) {
+  function babelPick(list, random) {
     return list[Math.floor(random() * list.length)];
   }
 
-  function libraryShuffle(list, random) {
+  function babelShuffle(list, random) {
     const copy = list.slice();
     for (let i = copy.length - 1; i > 0; i--) {
       const j = Math.floor(random() * (i + 1));
@@ -138,10 +138,10 @@
     return copy;
   }
 
-  function libraryFillerLine(random) {
+  function babelFillerLine(random) {
     const count = 4 + Math.floor(random() * 6);
     const words = [];
-    for (let i = 0; i < count; i++) words.push(libraryPick(LIBRARY_FILLER_WORDS, random));
+    for (let i = 0; i < count; i++) words.push(babelPick(BABEL_FILLER_WORDS, random));
     let line = words.join(' ');
     line = line.charAt(0).toUpperCase() + line.slice(1);
     const roll = random();
@@ -150,25 +150,25 @@
     return line;
   }
 
-  function libraryTitle(random) {
+  function babelTitle(random) {
     const roll = random();
     if (roll < 0.38) {
-      return `${libraryPick(LIBRARY_TITLE_ADJ, random)} ${libraryPick(LIBRARY_TITLE_NOUN, random)} ${libraryPick(LIBRARY_TITLE_PLACE, random)}`;
+      return `${babelPick(BABEL_TITLE_ADJ, random)} ${babelPick(BABEL_TITLE_NOUN, random)} ${babelPick(BABEL_TITLE_PLACE, random)}`;
     }
     if (roll < 0.68) {
-      const noun = libraryPick(LIBRARY_TITLE_NOUN, random);
-      return `${/^[aeiou]/i.test(noun) ? 'an' : 'a'} ${noun} in ${libraryPick(LIBRARY_TITLE_PLACE2, random)}`;
+      const noun = babelPick(BABEL_TITLE_NOUN, random);
+      return `${/^[aeiou]/i.test(noun) ? 'an' : 'a'} ${noun} in ${babelPick(BABEL_TITLE_PLACE2, random)}`;
     }
     if (roll < 0.86) {
-      return `The ${libraryPick(LIBRARY_TITLE_NOUN, random)} of ${libraryPick(LIBRARY_TITLE_NOUN, random)}`;
+      return `The ${babelPick(BABEL_TITLE_NOUN, random)} of ${babelPick(BABEL_TITLE_NOUN, random)}`;
     }
-    return `${libraryPick(LIBRARY_TITLE_NOUN, random)} ${libraryPick(LIBRARY_TITLE_NOUN, random)}`;
+    return `${babelPick(BABEL_TITLE_NOUN, random)} ${babelPick(BABEL_TITLE_NOUN, random)}`;
   }
 
-  function libraryBook(id, title, random) {
+  function babelBook(id, title, random) {
     const total = 24 + Math.floor(random() * 16);
     const phraseCount = 1 + Math.floor(random() * 3);
-    const phrases = libraryShuffle(LIBRARY_PHRASES.slice(), random).slice(0, phraseCount);
+    const phrases = babelShuffle(BABEL_PHRASES.slice(), random).slice(0, phraseCount);
     const positions = new Set();
     while (positions.size < phraseCount) positions.add(Math.floor(random() * total));
 
@@ -176,7 +176,7 @@
     let phraseIndex = 0;
     for (let i = 0; i < total; i++) {
       if (positions.has(i)) lines.push(phrases[phraseIndex++]);
-      else lines.push(libraryFillerLine(random));
+      else lines.push(babelFillerLine(random));
     }
 
     const text = `${lines.join('\n')}\n`;
@@ -189,41 +189,41 @@
     };
   }
 
-  const LIBRARY_BOOKS = (() => {
+  const BABEL_BOOKS = (() => {
     const books = [];
     const used = new Set();
     for (let i = 1; i <= 40; i++) {
       const id = i.toString(16).padStart(4, '0');
-      const random = libraryRng(0xb0ba11 + i * 0x9e3779b1);
+      const random = babelRng(0xb0ba11 + i * 0x9e3779b1);
       let title = '';
       for (let attempt = 0; attempt < 200 && !title; attempt++) {
-        const candidate = libraryTitle(random);
+        const candidate = babelTitle(random);
         if (!used.has(candidate)) title = candidate;
       }
       if (!title) title = `volume ${id}`;
       used.add(title);
-      books.push(libraryBook(id, title, random));
+      books.push(babelBook(id, title, random));
     }
     return books;
   })();
 
-  const LIBRARY_README =
+  const BABEL_README =
     'the library of babel\n' +
     '\n' +
     'a small library that contains every book it possibly can,\n' +
     'which is why most of them are about dust.\n' +
     '\n' +
-    '  library                 list the volumes\n' +
-    '  library search babel    search every volume\n' +
-    '  library read 0007       read a volume (leading zeros optional)\n' +
-    '  library share 0007      copy a link that opens a volume\n' +
-    '  library random          open something at random\n' +
+    '  babel                 list the volumes\n' +
+    '  babel search babel    search every volume\n' +
+    '  babel read 0007       read a volume (leading zeros optional)\n' +
+    '  babel share 0007      copy a link that opens a volume\n' +
+    '  babel random          open something at random\n' +
     '\n' +
     'ids are four hex characters; leading zeros optional. the library is fake; the catalog is thorough.\n' +
     'borges books are 410 pages x 40 lines x 80 characters; these are leafing samples.\n';
 
-  const LIBRARY_DIR = { 'README.md': LIBRARY_README };
-  for (const book of LIBRARY_BOOKS) LIBRARY_DIR[`${book.id}.txt`] = book.text;
+  const BABEL_DIR = { 'README.md': BABEL_README };
+  for (const book of BABEL_BOOKS) BABEL_DIR[`${book.id}.txt`] = book.text;
 
 // filesystem
   const FS = {
@@ -250,8 +250,8 @@
           '  cat projects/outrunmc/README.md\n' +
           '  cat setup.md\n' +
           '  links\n' +
-          '  library\n' +
-          '  library search babel\n' +
+          '  babel\n' +
+          '  babel search babel\n' +
           '  fastfetch\n' +
           '  help\n' +
           '\n' +
@@ -501,7 +501,7 @@
             '\n' +
             'source: https://en.wikipedia.org/wiki/Konami_Code (CC BY-SA)\n'
         },
-        library: LIBRARY_DIR
+        babel: BABEL_DIR
       }
     },
 
@@ -1193,31 +1193,31 @@
     yesTimer = setInterval(() => write(payload, payload, payload, payload), 16);
   }
 
-  function libraryFind(raw) {
+  function babelFind(raw) {
     if (!raw) return null;
     const id = String(raw).trim().toLowerCase();
     if (!/^[0-9a-f]+$/.test(id)) return null;
     const normalized = id.length < 4 ? id.padStart(4, '0') : id;
     if (normalized.length !== 4) return null;
-    return LIBRARY_BOOKS.find((book) => book.id === normalized) || null;
+    return BABEL_BOOKS.find((book) => book.id === normalized) || null;
   }
 
-  function libraryCatalog() {
+  function babelCatalog() {
     const rows = ['<span class="dim">library of babel</span>'];
-    rows.push(msg(`${LIBRARY_BOOKS.length} volumes · every possible book, badly edited`));
+    rows.push(msg(`${BABEL_BOOKS.length} volumes · every possible book, badly edited`));
     rows.push('');
-    for (const book of LIBRARY_BOOKS) {
+    for (const book of BABEL_BOOKS) {
       rows.push(
         `<span class="a">${book.id}</span>  ${esc(book.title)}` +
           `  <span class="dim">${book.lineCount} lines</span>`
       );
     }
     rows.push('');
-    rows.push(msg('library search <term> · library read <id> · library share <id> · library random'));
+    rows.push(msg('babel search <term> · babel read <id> · babel share <id> · babel random'));
     return rows;
   }
 
-  function libraryRead(book, note) {
+  function babelRead(book, note) {
     const lines = book.text.replace(/\n$/, '').split('\n');
     const rows = [
       `<span class="a">${book.id}</span>  ${esc(book.title)}`,
@@ -1227,11 +1227,11 @@
     rows.push('');
     rows.push(...lines.map(esc));
     rows.push('');
-    rows.push(msg(`library share ${book.id} — copy a link to this volume`));
+    rows.push(msg(`babel share ${book.id} — copy a link to this volume`));
     return rows;
   }
 
-  function librarySearch(term) {
+  function babelSearch(term) {
     let pattern;
     try {
       pattern = new RegExp(term, 'i');
@@ -1242,7 +1242,7 @@
     const hits = [];
     let total = 0;
 
-    for (const book of LIBRARY_BOOKS) {
+    for (const book of BABEL_BOOKS) {
       const lines = book.text.split('\n');
       const matches = [];
       lines.forEach((line, index) => {
@@ -1283,8 +1283,8 @@
     return rows;
   }
 
-  function libraryShare(book) {
-    const url = shareUrl(`library read ${book.id}`);
+  function babelShare(book) {
+    const url = shareUrl(`babel read ${book.id}`);
     const rows = [
       `<span class="dim">share</span>  ${link(url, esc(url))}`,
       msg(`open or send it — ${book.id} opens on load`)
@@ -1306,12 +1306,12 @@
         grep: ['usage: grep <pattern> <file>', 'search a file using a regular expression'],
         find: ['usage: find [-a] [-name pattern] [dir] [pattern]', '-a includes hidden files; patterns support globs'],
         tree: ['usage: tree [dir]', 'display a directory tree'],
-        library: [
-          'usage: library [list]',
-          '       library search <term>',
-          '       library read <id>',
-          '       library share <id>',
-          '       library random',
+        babel: [
+          'usage: babel [list]',
+          '       babel search <term>',
+          '       babel read <id>',
+          '       babel share <id>',
+          '       babel random',
           '',
           'the library of babel: 40 volumes, mostly about dust.',
           'a miniature of borges\' 410 x 40 x 80 character books.',
@@ -1436,7 +1436,7 @@
         helpLine('cat', '<file>', 'print a file'),
         helpLine('grep', '<pat> <file>', 'search text'),
         helpLine('find', '<pat>', 'find files by name'),
-        helpLine('library', '[command]', 'the library of babel'),
+        helpLine('babel', '[command]', 'the library of babel'),
         helpLine('tree', '[dir]', 'show the file tree')
       ];
 
@@ -1682,47 +1682,47 @@
       return [`<span class="a">${esc(displayPath(target))}</span>`, ...treeLines(node, '')];
     },
 
-    library(args) {
+    babel(args) {
       const [first, ...rest] = args;
       const sub = (first || 'list').toLowerCase();
 
-      if (sub === 'list' || sub === 'ls') return libraryCatalog();
+      if (sub === 'list' || sub === 'ls') return babelCatalog();
 
       if (sub === 'search' || sub === 'find') {
         const term = rest.join(' ').trim();
-        if (!term) return [msg('usage: library search <term>')];
-        return librarySearch(term);
+        if (!term) return [msg('usage: babel search <term>')];
+        return babelSearch(term);
       }
 
       if (sub === 'read' || sub === 'cat' || sub === 'open') {
-        if (!rest[0]) return [msg('usage: library read <id>')];
-        const book = libraryFind(rest[0]);
-        if (!book) return [msg(`library: no volume '${rest[0]}'`)];
-        return libraryRead(book);
+        if (!rest[0]) return [msg('usage: babel read <id>')];
+        const book = babelFind(rest[0]);
+        if (!book) return [msg(`babel: no volume '${rest[0]}'`)];
+        return babelRead(book);
       }
 
       if (sub === 'share') {
-        if (!rest[0]) return [msg('usage: library share <id>')];
-        const book = libraryFind(rest[0]);
-        if (!book) return [msg(`library: no volume '${rest[0]}'`)];
-        return libraryShare(book);
+        if (!rest[0]) return [msg('usage: babel share <id>')];
+        const book = babelFind(rest[0]);
+        if (!book) return [msg(`babel: no volume '${rest[0]}'`)];
+        return babelShare(book);
       }
 
       if (sub === 'random') {
-        const book = LIBRARY_BOOKS[Math.floor(Math.random() * LIBRARY_BOOKS.length)];
-        return libraryRead(book, 'you opened a book at random.');
+        const book = BABEL_BOOKS[Math.floor(Math.random() * BABEL_BOOKS.length)];
+        return babelRead(book, 'you opened a book at random.');
       }
 
-      const direct = libraryFind(first);
-      if (direct) return libraryRead(direct);
+      const direct = babelFind(first);
+      if (direct) return babelRead(direct);
 
       return [
-        '<span class="dim">library</span>',
-        'usage: library [list]',
-        '       library search <term>',
-        '       library read <id>',
-        '       library share <id>',
-        '       library random'
+        '<span class="dim">babel</span>',
+        'usage: babel [list]',
+        '       babel search <term>',
+        '       babel read <id>',
+        '       babel share <id>',
+        '       babel random'
       ];
     },
 
