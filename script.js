@@ -3721,22 +3721,50 @@
 
     const pointOf = (event) => ({ x: event.clientX, y: event.clientY });
 
+    let controlPointerId = null;
+    let controlStart = null;
+    let controlAct = null;
+
     controls.addEventListener('pointerdown', (event) => {
       const button = event.target.closest && event.target.closest('[data-act]');
       if (!button) return;
       // Prevent the board's gesture handler from seeing button presses.
-      // Actions are triggered on click so a finger sliding over won't fire.
       event.preventDefault();
       event.stopPropagation();
+      controlPointerId = event.pointerId;
+      controlStart = { x: event.clientX, y: event.clientY };
+      controlAct = button.dataset.act || null;
+      try {
+        button.setPointerCapture(event.pointerId);
+      } catch {
+        // optional
+      }
     });
 
-    controls.addEventListener('click', (event) => {
+    controls.addEventListener('pointerup', (event) => {
       const button = event.target.closest && event.target.closest('[data-act]');
-      if (!button) return;
+      if (event.pointerId !== controlPointerId) return;
+      const act = controlAct;
+      const start = controlStart;
+      controlPointerId = null;
+      controlStart = null;
+      controlAct = null;
+      if (!button || !act || !start) return;
+      const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y);
+      // Only trigger on a deliberate tap/click, not a flick/slide over the button.
+      if (moved > 10) return;
+      if (button.dataset.act !== act) return;
       event.preventDefault();
       event.stopPropagation();
-      if (button.dataset.act === 'drop') hardDrop();
-      else if (button.dataset.act === 'quit') stop(false);
+      if (act === 'drop') hardDrop();
+      else if (act === 'quit') stop(false);
+    });
+
+    controls.addEventListener('pointercancel', (event) => {
+      if (event.pointerId !== controlPointerId) return;
+      controlPointerId = null;
+      controlStart = null;
+      controlAct = null;
     });
 
     screen.addEventListener('pointerdown', (event) => {

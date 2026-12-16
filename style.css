@@ -214,18 +214,20 @@ body {
   .tetris-controls {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 4px;
     width: min(100%, 320px);
     margin-top: auto;
-    padding: 8px 4px 2px;
+    padding: 6px 2px 0;
     color: #a5b4fc;
     font-size: 13px;
-    line-height: 1.35;
+    line-height: 1.4;
+    font-family: inherit;
   }
 
   .tetris-controls .tk-stats {
     color: #d6d9ff;
     font-variant-numeric: tabular-nums;
+    white-space: pre-wrap;
   }
 
   .tetris-controls .tk-next {
@@ -239,10 +241,10 @@ body {
 
   .tetris-controls .tk-actions {
     display: flex;
-    gap: 12px;
     align-items: center;
     justify-content: space-between;
-    margin-top: 4px;
+    margin-top: 8px;
+    gap: 24px;
   }
 
   .tetris-controls .tk-btn {
@@ -250,29 +252,39 @@ body {
     align-items: center;
     justify-content: center;
     min-height: 44px;
-    padding: 8px 14px;
+    padding: 8px 0;
     color: #e9eaff;
-    background: rgba(99, 102, 241, 0.16);
-    border: 1px solid rgba(99, 102, 241, 0.35);
-    border-radius: 4px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
     cursor: pointer;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
     user-select: none;
+    font: inherit;
+  }
+
+  .tetris-controls .tk-btn:active {
+    color: #ffffff;
+    background: rgba(99, 102, 241, 0.18);
   }
 
   .tetris-controls .tk-btn-quit {
     margin-left: auto;
-    color: #b7bdd6;
-    background: rgba(255, 255, 255, 0.04);
-    border-color: rgba(255, 255, 255, 0.12);
+    color: #8b90a8;
+  }
+
+  .tetris-controls .tk-btn-quit:active {
+    color: #d6d9ff;
+    background: rgba(255, 255, 255, 0.06);
   }
 
   .tetris-controls .tk-hints {
     color: #7f86a8;
     font-size: 12px;
-    text-align: center;
-    padding-top: 2px;
+    text-align: left;
+    padding-top: 4px;
+    white-space: pre-wrap;
   }
 }
 
