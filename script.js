@@ -808,11 +808,12 @@
         helpLine('help', '[-a]', 'this list...?')
       ];
 
+      const wide = maxChars >= 60;
       const games = [
         '<span class="dim">games</span>',
         helpLine('snake', '', 'eat the dots'),
         helpLine('tetris', '', 'stack the blocks'),
-        helpLine('life', '[-e] [name]', 'draw, or a preset')
+        helpLine('life', wide ? '[-e] [name]' : '[-e]', 'watch cells evolve')
       ];
 
       // one row is taken by the prompt line itself
