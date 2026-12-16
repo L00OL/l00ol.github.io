@@ -42,79 +42,21 @@
     '  ╩═╝ ╚═╝ ╚═╝ ╚═╝ ╩═╝'
   ];
 
-// library of babel
-  const BABEL_PHRASES = [
-    'the library is infinite and mostly empty',
-    'every book is a copy of every other book, badly',
-    'i found a book about finding books',
-    'the catalog lists itself, incorrectly',
-    'a room full of rooms, each one smaller',
-    'the librarian owes me a book that does not exist',
-    'light from no bulb, coming from the shelves',
-    'i read the same page four hundred times',
-    'the index is newer than the books',
-    'some volumes are blank in a language i almost know',
-    'the answer is somewhere between two pages',
-    'this sentence was written before i arrived',
-    'the shelves remember the order i forget',
-    'a book with no pages and a very strong spine',
-    'the map of the library includes the map',
-    'i asked for a book about myself; they gave me a mirror',
-    'the elevator goes up and down and also sideways',
-    'there is a book that is only a doorway',
-    'the dust has an archive of its own',
-    'i left a book in a room that moved',
-    'the catalog is a liar with good handwriting',
-    'somewhere a page is turning that i am not in',
-    'the library keeps what i meant to say',
-    'a volume of mostly margins',
-    'the reading room is also a storage room',
-    'i found my own book, misspelled',
-    'the light flickers in citation order',
-    'the last book is a list of the others',
-    'no book is complete; all are bookmarks',
-    'the silence has a spine',
-    'the library of babel is mostly a catalog of dust',
-    'babel called it infinite; i call it a filing system'
-  ];
+// babel: the library of babel
+  const BABEL_ALPHABET = 'abcdefghijklmnopqrstuvwxyz ,.'; // 26 letters + space + comma + period
+  const BABEL_LINES = 60;
+  const BABEL_WIDTH = 80;
 
-  const BABEL_FILLER_WORDS = [
-    'the', 'a', 'an', 'archive', 'shelf', 'shelves', 'light', 'room', 'rooms',
-    'book', 'books', 'page', 'pages', 'silent', 'paper', 'spine', 'reader',
-    'readers', 'catalog', 'index', 'harbor', 'signal', 'glass', 'dust', 'line',
-    'lines', 'stone', 'river', 'window', 'windows', 'shadow', 'volume',
-    'volumes', 'copy', 'copies', 'blank', 'margin', 'margins', 'tower', 'stairs',
-    'night', 'quiet', 'orbit', 'copper', 'branch', 'field', 'music', 'letter',
-    'letters', 'key', 'door', 'map', 'well', 'seed', 'echo', 'variant', 'loop',
-    'static', 'ember', 'terminal', 'stack', 'stacks', 'corner', 'lamps', 'cards',
-    'notes', 'grey', 'gray', 'slow', 'half', 'open', 'closed', 'small', 'long',
-    'soft', 'cold', 'warm', 'deep', 'wide'
-  ];
+  function babelSeed(text) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) {
+      hash ^= text.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    return hash >>> 0;
+  }
 
-  const BABEL_TITLE_ADJ = [
-    'Silent', 'Empty', 'Infinite', 'Forgotten', 'Borrowed', 'Second', 'Hidden',
-    'Paper', 'Electric', 'Quiet', 'Lost', 'Repeated', 'Finite', 'Late', 'Small',
-    'Grand', 'Pale', 'Warm', 'Broken', 'Common', 'Other', 'Next', 'Final', 'Almost'
-  ];
-
-  const BABEL_TITLE_NOUN = [
-    'Library', 'Archive', 'Catalog', 'Index', 'Atlas', 'Museum', 'Stacks', 'Room',
-    'Spiral', 'Voice', 'Shadow', 'Map', 'Garden', 'Terminal', 'Signal',
-    'Inventory', 'Folio', 'Codex', 'Desk', 'Stair', 'Reading Room', 'Stack'
-  ];
-
-  const BABEL_TITLE_PLACE = [
-    'of Silence', 'of Ash', 'of the Second Floor', 'of Locked Rooms',
-    'of Every Version', 'of Late Arrivals', 'of Small Print', 'of the Future',
-    'of Other Copies', 'of the Unread', 'of Lost Signals', 'of Dust'
-  ];
-
-  const BABEL_TITLE_PLACE2 = [
-    'the Archive', 'the Stacks', 'the Reading Room', 'the Next Wing',
-    'the Fire Exit', 'the Map Room', 'the Night Desk', 'the Broken Elevator'
-  ];
-
-  function babelRng(seed) {
+  function babelRandom(seed) {
     let state = seed >>> 0;
     return () => {
       state = (state + 0x6d2b79f5) >>> 0;
@@ -125,105 +67,160 @@
     };
   }
 
-  function babelPick(list, random) {
-    return list[Math.floor(random() * list.length)];
+  function babelParseAddress(raw) {
+    if (raw === undefined || raw === null) return null;
+    const text = String(raw).trim();
+    if (!text) return null;
+
+    const hex = /^0x([0-9a-f]+)$/i.exec(text);
+    if (hex) {
+      const cleaned = hex[1].replace(/^0+(?=[0-9a-f])/, '').toLowerCase() || '0';
+      return `0x${cleaned}`;
+    }
+
+    if (!/^[0-9]+$/.test(text)) return null;
+    return text.replace(/^0+(?=[0-9])/, '') || '0';
   }
 
-  function babelShuffle(list, random) {
-    const copy = list.slice();
-    for (let i = copy.length - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i + 1));
-      [copy[i], copy[j]] = [copy[j], copy[i]];
-    }
-    return copy;
-  }
-
-  function babelFillerLine(random) {
-    const count = 4 + Math.floor(random() * 6);
-    const words = [];
-    for (let i = 0; i < count; i++) words.push(babelPick(BABEL_FILLER_WORDS, random));
-    let line = words.join(' ');
-    line = line.charAt(0).toUpperCase() + line.slice(1);
-    const roll = random();
-    if (roll < 0.22) line += ', perhaps';
-    else if (roll < 0.34) line += '.';
-    return line;
-  }
-
-  function babelTitle(random) {
-    const roll = random();
-    if (roll < 0.38) {
-      return `${babelPick(BABEL_TITLE_ADJ, random)} ${babelPick(BABEL_TITLE_NOUN, random)} ${babelPick(BABEL_TITLE_PLACE, random)}`;
-    }
-    if (roll < 0.68) {
-      const noun = babelPick(BABEL_TITLE_NOUN, random);
-      return `${/^[aeiou]/i.test(noun) ? 'an' : 'a'} ${noun} in ${babelPick(BABEL_TITLE_PLACE2, random)}`;
-    }
-    if (roll < 0.86) {
-      return `The ${babelPick(BABEL_TITLE_NOUN, random)} of ${babelPick(BABEL_TITLE_NOUN, random)}`;
-    }
-    return `${babelPick(BABEL_TITLE_NOUN, random)} ${babelPick(BABEL_TITLE_NOUN, random)}`;
-  }
-
-  function babelBook(id, title, random) {
-    const total = 24 + Math.floor(random() * 16);
-    const phraseCount = 1 + Math.floor(random() * 3);
-    const phrases = babelShuffle(BABEL_PHRASES.slice(), random).slice(0, phraseCount);
-    const positions = new Set();
-    while (positions.size < phraseCount) positions.add(Math.floor(random() * total));
-
+  function babelBook(address, phrase) {
+    const random = babelRandom(babelSeed(address));
     const lines = [];
-    let phraseIndex = 0;
-    for (let i = 0; i < total; i++) {
-      if (positions.has(i)) lines.push(phrases[phraseIndex++]);
-      else lines.push(babelFillerLine(random));
+    for (let i = 0; i < BABEL_LINES; i++) {
+      if (phrase && i === BABEL_LINES - 1) {
+        lines.push(phrase);
+        continue;
+      }
+      let line = '';
+      for (let j = 0; j < BABEL_WIDTH; j++) {
+        line += BABEL_ALPHABET[Math.floor(random() * BABEL_ALPHABET.length)];
+      }
+      lines.push(line);
     }
-
-    const text = `${lines.join('\n')}\n`;
-    return {
-      id,
-      title,
-      text,
-      lineCount: total,
-      wordCount: text.split(/\s+/).filter(Boolean).length
-    };
+    return `${lines.join('\n')}\n`;
   }
 
-  const BABEL_BOOKS = (() => {
-    const books = [];
-    const used = new Set();
-    for (let i = 1; i <= 40; i++) {
-      const id = i.toString(16).padStart(4, '0');
-      const random = babelRng(0xb0ba11 + i * 0x9e3779b1);
-      let title = '';
-      for (let attempt = 0; attempt < 200 && !title; attempt++) {
-        const candidate = babelTitle(random);
-        if (!used.has(candidate)) title = candidate;
-      }
-      if (!title) title = `volume ${id}`;
-      used.add(title);
-      books.push(babelBook(id, title, random));
-    }
-    return books;
-  })();
+  function babelNormalizePhrase(phrase) {
+    return phrase
+      .toLowerCase()
+      .split('')
+      .filter((char) => BABEL_ALPHABET.includes(char))
+      .join('');
+  }
+
+  function babelDroppedChars(phrase) {
+    return [
+      ...new Set(
+        phrase
+          .toLowerCase()
+          .split('')
+          .filter((char) => !BABEL_ALPHABET.includes(char))
+      )
+    ];
+  }
+
+  function babelRandomAddress() {
+    let hex = '';
+    for (let i = 0; i < 32; i++) hex += Math.floor(Math.random() * 16).toString(16);
+    return `0x${hex}`;
+  }
+
+  function babelIntro() {
+    return [
+      '<span class="dim">babel</span>',
+      'the library of babel',
+      '',
+      'an infinite library. every possible book, badly edited.',
+      'there is no catalog and no final volume.',
+      '',
+      'addresses are unbounded non-negative integers (decimal or 0xhex).',
+      'the same address always produces the same book.',
+      '',
+      '  babel random                open a random address',
+      '  babel read <address>        read a book',
+      '  babel search <phrase>       construct a book containing a phrase',
+      '  babel share                 share the last babel command',
+      '',
+      'try: babel random'
+    ];
+  }
+
+  function babelReadRows(address, phrase, note) {
+    const text = babelBook(address, phrase);
+    const lines = text.replace(/\n$/, '').split('\n');
+    const rows = [
+      `<span class="a">babel</span>  ${esc(address)}`,
+      msg(note || `${lines.length} lines · 29 symbols · deterministic`)
+    ];
+    if (phrase) rows.push(msg(`search: ${phrase}`));
+    rows.push('');
+    rows.push(...lines.map(esc));
+    rows.push('');
+    rows.push(msg('babel random for another address · babel search <phrase> for a phrase'));
+    return rows;
+  }
+
+  function babelSearchRows(phrase, dropped) {
+    const text = babelBook(`search:${phrase}`, phrase);
+    const lines = text.replace(/\n$/, '').split('\n');
+    return [
+      '<span class="a">babel</span>  search',
+      msg(`${lines.length} lines · phrase: ${phrase}`),
+      ...(dropped.length
+        ? [msg(`normalized to the ${BABEL_ALPHABET.length}-symbol alphabet; dropped: ${dropped.map((char) => `"${char}"`).join(', ')}`)]
+        : []),
+      msg('constructed one of the infinitely many books; same phrase gives the same book'),
+      '',
+      ...lines.map(esc),
+      '',
+      msg(`babel share search ${quoteArg(phrase)} — copy a link to this book`)
+    ];
+  }
+
+  function babelShare(command) {
+    const url = shareUrl(command);
+    const rows = [
+      `<span class="dim">share</span>  ${link(url, esc(url))}`,
+      msg('open or send it — the babel command runs on load')
+    ];
+    copyText(url).then((copied) => {
+      write(msg(copied ? 'copied to clipboard' : 'could not copy — link is above'));
+    });
+    return rows;
+  }
+
+  function babelVirtualFile(path) {
+    const prefix = `${HOME}/babel/`;
+    if (!path.startsWith(prefix) || !path.endsWith('.txt')) return null;
+    const address = babelParseAddress(path.slice(prefix.length, -4));
+    if (!address) return null;
+    return () => babelBook(address, null);
+  }
 
   const BABEL_README =
     'the library of babel\n' +
     '\n' +
-    'a small library that contains every book it possibly can,\n' +
-    'which is why most of them are about dust.\n' +
+    'an infinite library. every possible book, badly edited.\n' +
+    'there is no catalog and no final volume.\n' +
     '\n' +
-    '  babel                 list the volumes\n' +
-    '  babel search babel    search every volume\n' +
-    '  babel read 0007       read a volume (leading zeros optional)\n' +
-    '  babel share 0007      copy a link that opens a volume\n' +
-    '  babel random          open something at random\n' +
+    'addresses are unbounded non-negative integers (decimal or 0xhex).\n' +
+    'the same address always produces the same book.\n' +
     '\n' +
-    'ids are four hex characters; leading zeros optional. the library is fake; the catalog is thorough.\n' +
-    'borges books are 410 pages x 40 lines x 80 characters; these are leafing samples.\n';
+    '  babel                     introduce the library\n' +
+    '  babel random              open a random address\n' +
+    '  babel read <address>      read a book\n' +
+    '  babel search <phrase>     construct a book containing a phrase\n' +
+    '  babel share               share the last babel command\n' +
+    '\n' +
+    'borges counts 25 symbols (22 letters); this site uses the\n' +
+    '29-symbol english alphabet (26 letters + space + comma + period),\n' +
+    'like the original online library, so ordinary english searches work.\n' +
+    'borges books are 410 pages of 40 lines x 80 characters;\n' +
+    'this site generates one 60 x 80 leaf per address.\n' +
+    'there are 29^4800 possible leaves, which is plenty.\n';
 
   const BABEL_DIR = { 'README.md': BABEL_README };
-  for (const book of BABEL_BOOKS) BABEL_DIR[`${book.id}.txt`] = book.text;
+
+  let lastBabelBook = null;
 
 // filesystem
   const FS = {
@@ -251,7 +248,7 @@
           '  cat setup.md\n' +
           '  links\n' +
           '  babel\n' +
-          '  babel search babel\n' +
+          '  babel random\n' +
           '  fastfetch\n' +
           '  help\n' +
           '\n' +
@@ -744,7 +741,7 @@
     if (path === '/') return FS;
     let node = FS;
     for (const part of path.split('/').filter(Boolean)) {
-      if (!isDir(node) || !hasOwn(node, part)) return null;
+      if (!isDir(node) || !hasOwn(node, part)) return babelVirtualFile(path);
       node = node[part];
     }
     return node;
@@ -1193,108 +1190,6 @@
     yesTimer = setInterval(() => write(payload, payload, payload, payload), 16);
   }
 
-  function babelFind(raw) {
-    if (!raw) return null;
-    const id = String(raw).trim().toLowerCase();
-    if (!/^[0-9a-f]+$/.test(id)) return null;
-    const normalized = id.length < 4 ? id.padStart(4, '0') : id;
-    if (normalized.length !== 4) return null;
-    return BABEL_BOOKS.find((book) => book.id === normalized) || null;
-  }
-
-  function babelCatalog() {
-    const rows = ['<span class="dim">library of babel</span>'];
-    rows.push(msg(`${BABEL_BOOKS.length} volumes · every possible book, badly edited`));
-    rows.push('');
-    for (const book of BABEL_BOOKS) {
-      rows.push(
-        `<span class="a">${book.id}</span>  ${esc(book.title)}` +
-          `  <span class="dim">${book.lineCount} lines</span>`
-      );
-    }
-    rows.push('');
-    rows.push(msg('babel search <term> · babel read <id> · babel share <id> · babel random'));
-    return rows;
-  }
-
-  function babelRead(book, note) {
-    const lines = book.text.replace(/\n$/, '').split('\n');
-    const rows = [
-      `<span class="a">${book.id}</span>  ${esc(book.title)}`,
-      msg(`${book.lineCount} lines · ${book.wordCount} words · library of babel`)
-    ];
-    if (note) rows.push(msg(note));
-    rows.push('');
-    rows.push(...lines.map(esc));
-    rows.push('');
-    rows.push(msg(`babel share ${book.id} — copy a link to this volume`));
-    return rows;
-  }
-
-  function babelSearch(term) {
-    let pattern;
-    try {
-      pattern = new RegExp(term, 'i');
-    } catch {
-      pattern = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    }
-
-    const hits = [];
-    let total = 0;
-
-    for (const book of BABEL_BOOKS) {
-      const lines = book.text.split('\n');
-      const matches = [];
-      lines.forEach((line, index) => {
-        if (pattern.test(line)) matches.push({ n: index + 1, line });
-      });
-      const title = pattern.test(book.title);
-      if (!matches.length && !title) continue;
-      total += matches.length + (title ? 1 : 0);
-      hits.push({ book, matches, title });
-    }
-
-    if (!hits.length) return [msg(`no volumes match '${term}'`)];
-
-    const shownBooks = hits.slice(0, 12);
-    const rows = [
-      `<span class="dim">search</span>  ${esc(term)}`,
-      msg(`${hits.length} volumes · ${total} matches`),
-      ''
-    ];
-
-    for (const hit of shownBooks) {
-      rows.push(
-        `<span class="a">${hit.book.id}</span>  ${esc(hit.book.title)}` +
-          (hit.title ? '  <span class="dim">(title)</span>' : '')
-      );
-      const shown = hit.matches.slice(0, 6);
-      for (const match of shown) rows.push(`  ${String(match.n).padStart(2)}: ${esc(match.line)}`);
-      if (hit.matches.length > shown.length) {
-        rows.push(msg(`  … ${hit.matches.length - shown.length} more in this volume`));
-      }
-      rows.push('');
-    }
-
-    if (hits.length > shownBooks.length) {
-      rows.push(msg(`… and ${hits.length - shownBooks.length} more volumes`));
-    }
-
-    return rows;
-  }
-
-  function babelShare(book) {
-    const url = shareUrl(`babel read ${book.id}`);
-    const rows = [
-      `<span class="dim">share</span>  ${link(url, esc(url))}`,
-      msg(`open or send it — ${book.id} opens on load`)
-    ];
-    copyText(url).then((copied) => {
-      write(msg(copied ? 'copied to clipboard' : 'could not copy — link is above'));
-    });
-    return rows;
-  }
-
   const COMMANDS = {
     help(args) {
       const topics = {
@@ -1307,16 +1202,16 @@
         find: ['usage: find [-a] [-name pattern] [dir] [pattern]', '-a includes hidden files; patterns support globs'],
         tree: ['usage: tree [dir]', 'display a directory tree'],
         babel: [
-          'usage: babel [list]',
-          '       babel search <term>',
-          '       babel read <id>',
-          '       babel share <id>',
+          'usage: babel [intro]',
           '       babel random',
+          '       babel read <address>',
+          '       babel search <phrase>',
+          '       babel share [read <address>|search <phrase>|random]',
           '',
-          'the library of babel: 40 volumes, mostly about dust.',
-          'a miniature of borges\' 410 x 40 x 80 character books.',
-          'search is the reverse lookup: phrase in, volume out.',
-          'ids are four hex characters; leading zeros optional.'
+          'the library of babel: an infinite library, no catalog.',
+          'addresses are unbounded; the same address gives the same book.',
+          'search constructs a book containing the phrase.',
+          'books are 60 lines x 80 chars from a 29-symbol alphabet.'
         ],
         fastfetch: ['usage: fastfetch', 'display system information'],
         share: ['usage: share [command]', 'create a link that runs a command when opened; defaults to the previous command'],
@@ -1684,45 +1579,71 @@
 
     babel(args) {
       const [first, ...rest] = args;
-      const sub = (first || 'list').toLowerCase();
+      const sub = (first || 'intro').toLowerCase();
 
-      if (sub === 'list' || sub === 'ls') return babelCatalog();
-
-      if (sub === 'search' || sub === 'find') {
-        const term = rest.join(' ').trim();
-        if (!term) return [msg('usage: babel search <term>')];
-        return babelSearch(term);
-      }
+      if (sub === 'intro' || sub === 'help' || first === undefined) return babelIntro();
 
       if (sub === 'read' || sub === 'cat' || sub === 'open') {
-        if (!rest[0]) return [msg('usage: babel read <id>')];
-        const book = babelFind(rest[0]);
-        if (!book) return [msg(`babel: no volume '${rest[0]}'`)];
-        return babelRead(book);
-      }
-
-      if (sub === 'share') {
-        if (!rest[0]) return [msg('usage: babel share <id>')];
-        const book = babelFind(rest[0]);
-        if (!book) return [msg(`babel: no volume '${rest[0]}'`)];
-        return babelShare(book);
+        if (!rest[0]) return [msg('usage: babel read <address>')];
+        const address = babelParseAddress(rest[0]);
+        if (!address) {
+          return [msg(`babel: invalid address '${rest[0]}' (use a non-negative integer or 0xhex)`)];
+        }
+        lastBabelBook = ['read', address];
+        const lines = babelBook(address, null).replace(/\n$/, '').split('\n');
+        return babelReadRows(address, null, `${lines.length} lines · 29 symbols · deterministic`);
       }
 
       if (sub === 'random') {
-        const book = BABEL_BOOKS[Math.floor(Math.random() * BABEL_BOOKS.length)];
-        return babelRead(book, 'you opened a book at random.');
+        const address = babelRandomAddress();
+        lastBabelBook = ['read', address];
+        return babelReadRows(address, null, 'random address · 29 symbols · deterministic');
       }
 
-      const direct = babelFind(first);
-      if (direct) return babelRead(direct);
+      if (sub === 'search' || sub === 'find') {
+        const phrase = rest.join(' ').trim();
+        if (!phrase) return [msg('usage: babel search <phrase>')];
+        const normalized = babelNormalizePhrase(phrase).trim();
+        if (!normalized) {
+          return [msg('babel: search phrase has no characters in the 29-symbol alphabet')];
+        }
+        lastBabelBook = ['search', normalized];
+        return babelSearchRows(normalized, babelDroppedChars(phrase));
+      }
+
+      if (sub === 'share') {
+        let target = null;
+        if (!rest[0]) target = lastBabelBook;
+        else if (rest[0] === 'read' || rest[0] === 'cat' || rest[0] === 'open') {
+          const address = rest[1] && babelParseAddress(rest[1]);
+          if (!address) return [msg('usage: babel share read <address>')];
+          target = ['read', address];
+        } else if (rest[0] === 'search' || rest[0] === 'find') {
+          const phrase = rest.slice(1).join(' ').trim();
+          if (!phrase) return [msg('usage: babel share search <phrase>')];
+          const normalized = babelNormalizePhrase(phrase).trim();
+          if (!normalized) {
+            return [msg('babel: search phrase has no characters in the 29-symbol alphabet')];
+          }
+          target = ['search', normalized];
+        } else if (rest[0] === 'random') {
+          target = ['read', babelRandomAddress()];
+        } else {
+          return [msg('usage: babel share [read <address>|search <phrase>|random]')];
+        }
+
+        if (!target) return [msg('babel share: nothing to share yet')];
+        const command = ['babel', ...target.map(quoteArg)].join(' ');
+        return babelShare(command);
+      }
 
       return [
         '<span class="dim">babel</span>',
-        'usage: babel [list]',
-        '       babel search <term>',
-        '       babel read <id>',
-        '       babel share <id>',
-        '       babel random'
+        'usage: babel [intro]',
+        '       babel random',
+        '       babel read <address>',
+        '       babel search <phrase>',
+        '       babel share [read <address>|search <phrase>|random]'
       ];
     },
 
