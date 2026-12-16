@@ -86,6 +86,13 @@
   let footerHits = [];
   let shareArmed = false;
   let drag = null;
+  let previewWorker = null;
+  let previewBroken = false;
+  let previewGen = 0;
+  let previewPending = false;
+  let lastPreviewAt = 0;
+  let commitTimer = 0;
+  let interacting = false;
 
   const currentSpan = () => BASE_SPAN / view.zoom;
 
@@ -161,23 +168,41 @@
 
   function specFor(kind) {
     const iter = iterationLimit();
-    const maxDim = kind === 'high'
-      ? Math.min(width * dpr, 1280)
-      : Math.min(width * dpr, 420);
+    const isPreview = kind === 'preview';
+    const isFinal = kind === 'final';
+    const maxDim = kind === 'low'
+      ? Math.min(width * dpr, 420)
+      : isPreview
+        ? Math.min(width * dpr, 480)
+        : Math.min(width * dpr, 1280);
     const aspect = height / Math.max(1, width);
     let w = Math.max(64, Math.round(maxDim));
     let h = Math.max(48, Math.round(w * aspect));
 
-    const workCap = kind === 'high' ? 120000000 : 16000000;
-    const pixelCap = Math.max(
-      kind === 'high' ? 40000 : 12000,
-      Math.floor(workCap / Math.max(1, iter))
-    );
-    const cap = Math.min(kind === 'high' ? 900000 : 150000, pixelCap);
+    const workCap = isPreview
+      ? 32000000
+      : isFinal
+        ? 240000000
+        : kind === 'high'
+          ? 120000000
+          : 16000000;
+    const minPixels = isPreview ? 20000 : isFinal ? 60000 : kind === 'high' ? 40000 : 12000;
+    const maxPixels = isPreview ? 300000 : 900000;
+    const pixelCap = Math.max(minPixels, Math.floor(workCap / Math.max(1, iter)));
+    const cap = Math.min(maxPixels, pixelCap);
     if (w * h > cap) {
       const f = Math.sqrt(cap / (w * h));
       w = Math.max(48, Math.floor(w * f));
       h = Math.max(32, Math.floor(h * f));
+    }
+
+    let maxIter;
+    if (kind === 'low') {
+      maxIter = Math.max(40, Math.min(500, Math.round(iter * 0.55)));
+    } else if (isPreview) {
+      maxIter = Math.min(600, Math.max(80, Math.round(iter * 0.6)));
+    } else {
+      maxIter = iter;
     }
 
     return {
@@ -186,7 +211,7 @@
       cx: view.x,
       cy: view.y,
       span: currentSpan(),
-      maxIter: kind === 'low' ? Math.max(40, Math.min(500, Math.round(iter * 0.55))) : iter
+      maxIter
     };
   }
 
@@ -198,6 +223,103 @@
     old.onerror = null;
     old.onmessageerror = null;
     try { old.terminate(); } catch {}
+  }
+
+  function currentJobs() {
+    const low = specFor('low');
+    const high = specFor('high');
+    const final = specFor('final');
+    const jobs = [
+      { kind: 'low', spec: low },
+      { kind: 'high', spec: high }
+    ];
+    const needsFinal = (final.width > high.width || final.height > high.height) &&
+      (high.width < width * dpr * 0.85 || high.height < height * dpr * 0.85);
+    if (needsFinal) jobs.push({ kind: 'final', spec: final });
+    return jobs;
+  }
+
+  function cancelPreviewWorker() {
+    previewGen++;
+    previewPending = false;
+    if (!previewWorker) return;
+    const old = previewWorker;
+    previewWorker = null;
+    old.onmessage = null;
+    old.onerror = null;
+    old.onmessageerror = null;
+    try { old.terminate(); } catch {}
+  }
+
+  function ensurePreviewWorker() {
+    if (previewBroken || typeof Worker === 'undefined') return null;
+    if (previewWorker) return previewWorker;
+    try {
+      const next = new Worker(workerUrl);
+      next.onmessage = (event) => {
+        if (!running || event.data.id !== previewGen) return;
+        previewPending = false;
+        drawPixels(event.data.buffer, event.data.width, event.data.height);
+      };
+      next.onerror = () => {
+        previewBroken = true;
+        cancelPreviewWorker();
+      };
+      next.onmessageerror = next.onerror;
+      previewWorker = next;
+      return previewWorker;
+    } catch {
+      previewBroken = true;
+      return null;
+    }
+  }
+
+  function requestPreview() {
+    if (!running || previewPending) return;
+    const now = performance.now();
+    if (now - lastPreviewAt < 40) return;
+    lastPreviewAt = now;
+    const spec = specFor('preview');
+    const w = ensurePreviewWorker();
+    if (!w) {
+      if ((!worker && workerBroken) || typeof Worker === 'undefined') {
+        fallbackOne(generation, spec);
+      }
+      return;
+    }
+    previewPending = true;
+    const gen = ++previewGen;
+    try {
+      w.postMessage({ id: gen, kind: 'preview', ...spec });
+    } catch {
+      previewBroken = true;
+      cancelPreviewWorker();
+    }
+  }
+
+  function scheduleCommit(delay) {
+    clearTimeout(commitTimer);
+    commitTimer = setTimeout(() => {
+      commitTimer = 0;
+      commitRender();
+    }, delay);
+  }
+
+  function beginInteraction() {
+    if (interacting) return;
+    interacting = true;
+    generation++;
+    cancelWorker();
+    clearTimeout(commitTimer);
+    commitTimer = 0;
+  }
+
+  function commitRender() {
+    clearTimeout(commitTimer);
+    commitTimer = 0;
+    interacting = false;
+    cancelPreviewWorker();
+    startRender();
   }
 
   function ensureWorker() {
@@ -214,7 +336,7 @@
         cancelWorker();
         if (!running) return;
         const gen = generation;
-        fallbackRender(gen, specFor('low'), specFor('high'));
+        fallbackRender(gen, currentJobs());
       };
       next.onmessageerror = next.onerror;
       worker = next;
@@ -229,25 +351,28 @@
     if (!running) return;
     clearTimeout(renderTimer);
     renderTimer = 0;
+    clearTimeout(commitTimer);
+    commitTimer = 0;
+    interacting = false;
     generation++;
     const gen = generation;
     lastRenderAt = performance.now();
-    const low = specFor('low');
-    const high = specFor('high');
+    const jobs = currentJobs();
 
     cancelWorker();
     const w = ensureWorker();
     if (!w) {
-      fallbackRender(gen, low, high);
+      fallbackRender(gen, jobs);
       return;
     }
     try {
-      w.postMessage({ id: gen, kind: 'low', ...low });
-      w.postMessage({ id: gen, kind: 'high', ...high });
+      for (const job of jobs) {
+        w.postMessage({ id: gen, kind: job.kind, ...job.spec });
+      }
     } catch {
       workerBroken = true;
       cancelWorker();
-      fallbackRender(gen, low, high);
+      fallbackRender(gen, jobs);
     }
   }
 
@@ -297,7 +422,7 @@
       } else {
         const mag = zr * zr + zi * zi;
         const smooth = iter + 1 - Math.log2(Math.log(mag) * 0.5);
-        const idx = ((Math.floor(Math.max(0, smooth) * 6) % 256) + 256) % 256;
+        const idx = ((Math.floor(Math.max(0, smooth) * 2) % 256) + 256) % 256;
         const c = idx * 3;
         data[p] = PALETTE[c];
         data[p + 1] = PALETTE[c + 1];
@@ -308,11 +433,15 @@
     }
   }
 
-  function fallbackRender(gen, low, high) {
-    fallbackOne(gen, low, () => {
+  function fallbackRender(gen, jobs) {
+    let index = 0;
+    const next = () => {
       if (!running || gen !== generation) return;
-      fallbackOne(gen, high);
-    });
+      if (index >= jobs.length) return;
+      const job = jobs[index++];
+      fallbackOne(gen, job.spec, next);
+    };
+    next();
   }
 
   function fallbackOne(gen, spec, done) {
@@ -523,7 +652,7 @@
     );
   }
 
-  function zoomAt(factor, mx, my) {
+  function zoomAt(factor, mx, my, interactive) {
     const oldSpan = currentSpan();
     const aspect = height / Math.max(1, width);
     const nx = mx / width - 0.5;
@@ -534,14 +663,24 @@
     const newSpan = currentSpan();
     view.x = clamp(wx - nx * newSpan, -4, 4);
     view.y = clamp(wy - ny * newSpan * aspect, -4, 4);
-    requestRender(true);
+    if (interactive) {
+      requestPreview();
+      scheduleCommit(220);
+    } else {
+      requestRender(true);
+    }
   }
 
-  function panBy(dx, dy) {
+  function panBy(dx, dy, interactive) {
     const span = currentSpan();
     view.x = clamp(view.x + dx * span, -4, 4);
     view.y = clamp(view.y + dy * span * (height / Math.max(1, width)), -4, 4);
-    requestRender(true);
+    if (interactive) {
+      requestPreview();
+      scheduleCommit(220);
+    } else {
+      requestRender(true);
+    }
   }
 
   function resetView() {
@@ -630,7 +769,12 @@
         canvas.releasePointerCapture(event.pointerId);
       }
     } catch {}
-    if (moved) requestRender(true);
+    if (moved) commitRender();
+    else {
+      clearTimeout(commitTimer);
+      commitTimer = 0;
+      interacting = false;
+    }
   }
 
   function onResizeNow() {
@@ -676,6 +820,10 @@
     toastText = '';
     drag = null;
     shareArmed = false;
+    interacting = false;
+    clearTimeout(commitTimer);
+    commitTimer = 0;
+    cancelPreviewWorker();
     cancelWorker();
     while (cleanups.length) {
       try { cleanups.pop()(); } catch {}
@@ -757,7 +905,8 @@
       event.preventDefault();
       const point = canvasPoint(event);
       const factor = Math.exp(-event.deltaY * 0.0015);
-      zoomAt(factor, point.x, point.y);
+      beginInteraction();
+      zoomAt(factor, point.x, point.y, true);
     }, { passive: false }));
 
     cleanups.push(listenerOn(canvas, 'contextmenu', (event) => event.preventDefault()));
@@ -786,6 +935,7 @@
         return;
       }
       event.preventDefault();
+      beginInteraction();
       startDrag(event, point);
     }));
 
@@ -800,7 +950,8 @@
       const span = currentSpan();
       view.x = clamp(drag.x - (dx * span) / width, -4, 4);
       view.y = clamp(drag.y + (dy * span) / width, -4, 4);
-      requestRender(false);
+      requestPreview();
+      scheduleCommit(220);
     }));
 
     cleanups.push(listenerOn(canvas, 'pointerup', endDrag));

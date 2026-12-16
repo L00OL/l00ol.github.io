@@ -66,7 +66,7 @@ self.onmessage = (event) => {
       } else {
         const mag = zr * zr + zi * zi;
         const smooth = iter + 1 - Math.log2(Math.log(mag) * 0.5);
-        const idx = ((Math.floor(Math.max(0, smooth) * 6) % 256) + 256) % 256;
+        const idx = ((Math.floor(Math.max(0, smooth) * 2) % 256) + 256) % 256;
         const c = idx * 3;
         pixels[p] = PALETTE[c];
         pixels[p + 1] = PALETTE[c + 1];
