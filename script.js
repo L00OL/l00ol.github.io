@@ -2085,8 +2085,8 @@
     const ctx = canvas.getContext('2d');
     const dpr = window.devicePixelRatio || 1;
     const titlebarH = 34;
-    const width = terminal.clientWidth;
-    const height = terminal.clientHeight - titlebarH;
+    let width = terminal.clientWidth;
+    let height = terminal.clientHeight - titlebarH;
 
     canvas.width = width * dpr;
     canvas.height = height * dpr;
@@ -2098,8 +2098,8 @@
     const fontSize = parseFloat(style.fontSize) || 14;
     const cellW = charWidth;
     const cellH = rowHeight;
-    const cols = Math.max(1, Math.floor(width / cellW));
-    const rows = Math.max(1, Math.floor(height / cellH));
+    let cols = Math.max(1, Math.floor(width / cellW));
+    let rows = Math.max(1, Math.floor(height / cellH));
     const glyphs = ['L', 'O', '0'];
     const pick = () => glyphs[Math.floor(Math.random() * glyphs.length)];
 
@@ -2112,7 +2112,7 @@
       };
     };
 
-    const drops = Array.from({ length: cols }, () => spawn(false));
+    let drops = Array.from({ length: cols }, () => spawn(false));
 
     // Prebuild trail colors so the animation loop doesn't allocate a string
     // for every cell on every frame.
@@ -2144,17 +2144,42 @@
       input.disabled = false;
 
       window.removeEventListener('keydown', onStopKey);
-      window.removeEventListener('resize', stopResize);
+      window.removeEventListener('resize', onResize);
       terminal.removeEventListener('pointerdown', stop);
 
       setTimeout(() => input.focus(), 0);
       matrixRunning = false;
     }
 
-    function stopResize() {
+    function resizeMatrix() {
       const t = document.querySelector('.terminal');
-      if (t && Math.abs(t.clientWidth - width) <= 1 && Math.abs(t.clientHeight - titlebarH - height) <= 1) return;
-      stop();
+      if (!t) return;
+      const nextW = t.clientWidth;
+      const nextH = t.clientHeight - titlebarH;
+      if (Math.abs(nextW - width) <= 1 && Math.abs(nextH - height) <= 1) return;
+
+      width = nextW;
+      height = nextH;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.font = `${fontSize}px ${style.fontFamily}`;
+      ctx.textBaseline = 'top';
+
+      cols = Math.max(1, Math.floor(width / cellW));
+      rows = Math.max(1, Math.floor(height / cellH));
+
+      while (drops.length < cols) drops.push(spawn(false));
+      if (drops.length > cols) drops.length = cols;
+
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    function onResize() {
+      resizeMatrix();
     }
 
     function onStopKey(event) {
@@ -2204,7 +2229,7 @@
     }
 
     window.addEventListener('keydown', onStopKey);
-    window.addEventListener('resize', stopResize);
+    window.addEventListener('resize', onResize);
     if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
       terminal.addEventListener('pointerdown', stop);
     }
@@ -2310,8 +2335,8 @@
     const ctx = canvas.getContext('2d');
     const dpr = window.devicePixelRatio || 1;
     const titlebarH = 34;
-    const width = terminal.clientWidth;
-    const height = terminal.clientHeight - titlebarH;
+    let width = terminal.clientWidth;
+    let height = terminal.clientHeight - titlebarH;
 
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
@@ -2324,15 +2349,15 @@
     const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
 
     const cellPx = Math.max(5, Math.round(charWidth));
-    const cols = Math.max(8, Math.floor(width / cellPx));
-    const rows = Math.max(8, Math.floor(height / cellPx));
-    const offX = (width - cols * cellPx) / 2;
-    const offY = (height - rows * cellPx) / 2;
+    let cols = Math.max(8, Math.floor(width / cellPx));
+    let rows = Math.max(8, Math.floor(height / cellPx));
+    let offX = (width - cols * cellPx) / 2;
+    let offY = (height - rows * cellPx) / 2;
 
-    const alive = new Uint8Array(cols * rows);
-    const next = new Uint8Array(cols * rows);
-    const age = new Uint8Array(cols * rows);
-    const trail = new Float32Array(cols * rows);
+    let alive = new Uint8Array(cols * rows);
+    let next = new Uint8Array(cols * rows);
+    let age = new Uint8Array(cols * rows);
+    let trail = new Float32Array(cols * rows);
     const GLIDER = [[0, 1], [1, 2], [2, 0], [2, 1], [2, 2]];
 
     function seed() {
@@ -2927,11 +2952,60 @@
     input.blur();
 
     window.addEventListener('keydown', onStopKey);
-    const onResize = () => {
+    function resizeLife() {
       const t = document.querySelector('.terminal');
-      if (t && Math.abs(t.clientWidth - width) <= 1 && Math.abs(t.clientHeight - titlebarH - height) <= 1) return;
-      stop();
-    };
+      if (!t) return;
+      const nextW = t.clientWidth;
+      const nextH = t.clientHeight - titlebarH;
+      if (Math.abs(nextW - width) <= 1 && Math.abs(nextH - height) <= 1) return;
+
+      const oldCols = cols;
+      const oldRows = rows;
+      const oldAlive = alive;
+      const oldAge = age;
+      const oldTrail = trail;
+
+      width = nextW;
+      height = nextH;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      cols = Math.max(8, Math.floor(width / cellPx));
+      rows = Math.max(8, Math.floor(height / cellPx));
+      offX = (width - cols * cellPx) / 2;
+      offY = (height - rows * cellPx) / 2;
+
+      const newAlive = new Uint8Array(cols * rows);
+      const newAge = new Uint8Array(cols * rows);
+      const newTrail = new Float32Array(cols * rows);
+      const ox = Math.max(0, Math.floor((cols - oldCols) / 2));
+      const oy = Math.max(0, Math.floor((rows - oldRows) / 2));
+      const copyW = Math.min(oldCols, cols - ox);
+      const copyH = Math.min(oldRows, rows - oy);
+      for (let y = 0; y < copyH; y++) {
+        for (let x = 0; x < copyW; x++) {
+          const si = y * oldCols + x;
+          const di = (y + oy) * cols + (x + ox);
+          newAlive[di] = oldAlive[si];
+          newAge[di] = oldAge[si];
+          newTrail[di] = oldTrail[si];
+        }
+      }
+
+      alive = newAlive;
+      age = newAge;
+      trail = newTrail;
+      next = new Uint8Array(cols * rows);
+      pop = countPop();
+      dirty = true;
+    }
+
+    function onResize() {
+      resizeLife();
+    }
     window.addEventListener('resize', onResize);
 
     render();
@@ -4209,8 +4283,8 @@
     const fontSize = parseFloat(style.fontSize) || 14;
     const titlebarH = 34;
     const bottomH = 0;
-    const width = terminalEl.clientWidth;
-    const height = terminalEl.clientHeight - titlebarH - bottomH;
+    let width = terminalEl.clientWidth;
+    let height = terminalEl.clientHeight - titlebarH - bottomH;
 
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
@@ -4220,8 +4294,8 @@
 
     const snakeCellW = charWidth * 1.6; // room for glyph + space
     const cellH = rowHeight;
-    const cols = Math.max(6, Math.floor(width / snakeCellW));
-    const playRows = Math.max(6, Math.floor(height / cellH));
+    let cols = Math.max(6, Math.floor(width / snakeCellW));
+    let playRows = Math.max(6, Math.floor(height / cellH));
 
     // checkerboard board, rendered once so cells are easy to see
     const board = document.createElement('canvas');
@@ -4348,15 +4422,52 @@
       input.disabled = false;
 
       window.removeEventListener('keydown', onKey);
-      window.removeEventListener('resize', stopResize);
+      window.removeEventListener('resize', onResize);
 
       setTimeout(() => input.focus(), 0);
     }
 
-    function stopResize() {
+    function resizeSnake() {
       const t = document.querySelector('.terminal');
-      if (t && Math.abs(t.clientWidth - width) <= 1 && Math.abs(t.clientHeight - titlebarH - bottomH - height) <= 1) return;
-      stop();
+      if (!t) return;
+      const nextW = t.clientWidth;
+      const nextH = t.clientHeight - titlebarH - bottomH;
+      if (Math.abs(nextW - width) <= 1 && Math.abs(nextH - height) <= 1) return;
+
+      width = nextW;
+      height = nextH;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      cols = Math.max(6, Math.floor(width / snakeCellW));
+      playRows = Math.max(6, Math.floor(height / cellH));
+
+      board.width = Math.ceil(cols * snakeCellW * dpr);
+      board.height = Math.ceil(playRows * cellH * dpr);
+      bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      bctx.fillStyle = '#000';
+      bctx.fillRect(0, 0, cols * snakeCellW, playRows * cellH);
+      bctx.fillStyle = 'rgba(99, 102, 241, 0.09)';
+      for (let y = 0; y < playRows; y++) {
+        for (let x = 0; x < cols; x++) {
+          if ((x + y) % 2 === 0) bctx.fillRect(x * snakeCellW, y * cellH, snakeCellW, cellH);
+        }
+      }
+
+      // keep the snake, clamped to the new playfield
+      snakeBody.forEach((seg) => {
+        seg.x = Math.max(0, Math.min(cols - 1, seg.x));
+        seg.y = Math.max(0, Math.min(playRows - 1, seg.y));
+      });
+      placeFood();
+      draw();
+    }
+
+    function onResize() {
+      resizeSnake();
     }
 
     function onKey(event) {
@@ -4418,7 +4529,7 @@
     }
 
     window.addEventListener('keydown', onKey);
-    window.addEventListener('resize', stopResize);
+    window.addEventListener('resize', onResize);
 
     let touchStartX = 0;
     let touchStartY = 0;
@@ -4702,14 +4813,18 @@
       setTimeout(() => input.focus(), 0);
     }
 
-    function stopResize() {
-      stop(false);
-    }
-
     function onResize() {
       const t = document.querySelector('.terminal');
-      if (t && Math.abs(t.clientWidth - startW) <= 1 && Math.abs(t.clientHeight - startH) <= 1) return;
-      stopResize();
+      if (!t) return;
+      const nextW = t.clientWidth;
+      const nextH = t.clientHeight;
+      if (Math.abs(nextW - startW) <= 1 && Math.abs(nextH - startH) <= 1) return;
+      startW = nextW;
+      startH = nextH;
+      // The playfield is a fixed character grid; keep running and refresh the
+      // touch cell metric so hit-testing matches the new terminal width.
+      const preW = pre.getBoundingClientRect().width;
+      if (preW > 0 && lastLineChars > 0) cellPx = (preW / lastLineChars) * 2;
     }
 
     const border = (text) => `<span class="tk-b">${text}</span>`;
@@ -5137,8 +5252,8 @@
     input.disabled = true;
     input.blur();
 
-    const startW = terminalEl.clientWidth;
-    const startH = terminalEl.clientHeight;
+    let startW = terminalEl.clientWidth;
+    let startH = terminalEl.clientHeight;
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('resize', onResize);
