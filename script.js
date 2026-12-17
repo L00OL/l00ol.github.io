@@ -6840,6 +6840,9 @@
       if (preW > 0 && lastLineChars > 0) cellPx = (preW / lastLineChars) * 2;
     }
 
+    let startW = terminalEl.clientWidth;
+    let startH = terminalEl.clientHeight;
+
     const border = (text) => `<span class="tk-b">${text}</span>`;
 
     function cellSpan(cell) {
@@ -7171,8 +7174,6 @@
     input.disabled = true;
     input.blur();
 
-    let startW = terminalEl.clientWidth;
-    let startH = terminalEl.clientHeight;
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('resize', onResize);
