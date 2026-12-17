@@ -327,7 +327,7 @@
       row('babel read &lt;address&gt;', 'read a page'),
       row('babel search &lt;phrase&gt;', 'find a phrase and write it to a search page'),
       row('babel catalogue', 'browse curated pages'),
-      row('babel discoveries', 'browse found pages'),
+      row('babel passages', 'browse selected passages'),
       row('babel bookmarks', 'list saved pages'),
       row('babel coordinates', 'show the current page'),
       row('babel ref', 'anatomy and address format'),
@@ -373,9 +373,10 @@
       '',
       ...lines.map(esc),
       '',
-      msg('the phrase is overlaid on a deterministic library page'),
-      msg('the search page is a file, so babel read/cat on it shows the phrase'),
-      msg('same phrase gives the same page; the library is infinite, so search computes an address instead of scanning every book'),
+      msg('the search file is a constructed page: the phrase is overlaid on a generated page'),
+      msg('the library location is the underlying, unmodified generated page'),
+      msg('reading the library location shows the original page without the phrase'),
+      msg('same phrase gives the same constructed page; search computes an address instead of scanning every book'),
       '',
       msg(`babel share read ${quoteArg(path)} — copy a link to this page`)
     ];
@@ -390,8 +391,9 @@
       '',
       ...lines.map(esc),
       '',
-      msg('the phrase is overlaid on a deterministic library page'),
-      msg(`same phrase gives the same page; babel search ${quoteArg(phrase)} rebuilds it`),
+      msg('the search file is a constructed page: the phrase is overlaid on a generated page'),
+      msg(`the underlying location ${babelLocationText(location)} is the unmodified generated page`),
+      msg('same phrase gives the same constructed page; babel search rebuilds it'),
       '',
       msg(`babel share read ${quoteArg(path)} — copy a link to this page`)
     ];
@@ -405,37 +407,37 @@
     {
       title: 'the complete works of shakespeare',
       phrase: 'the complete works of shakespeare',
-      note: 'a constructed page; every combination of characters exists somewhere'
+      note: 'a constructed search page containing the phrase; not the complete works'
     },
     {
       title: 'a description of this website',
       phrase: 'a description of this website',
-      note: 'a page that points back at the room it is in'
+      note: 'a constructed page that points back at the room it is in'
     },
     {
       title: 'the history of humanity',
       phrase: 'the history of humanity',
-      note: 'a compressed account of everything that happened'
+      note: 'a phrase about history, not a history'
     },
     {
       title: 'a book containing nothing but the letter a',
       phrase: 'aaaaaaaaaa',
-      note: 'a long, single-voice page'
+      note: 'a short run of a characters; not a whole page of them'
     },
     {
       title: 'the exact source code of the library',
       phrase: 'the exact source code of the library',
-      note: 'a self-referential index entry'
+      note: 'a self-referential phrase, not the actual source'
     },
     {
       title: 'the book you are currently reading',
       phrase: 'the book you are currently reading',
-      note: 'the entry for this page'
+      note: 'a phrase about reading this page'
     }
   ];
 
-  const BABEL_DISCOVERIES = [
-    { phrase: 'hello, world.', note: 'a greeting left in the stacks' },
+  const BABEL_PASSAGES = [
+    { phrase: 'hello, world.', note: 'a notable greeting' },
     { phrase: 'the answer is 42', note: 'a familiar answer in an unexpected place' },
     { phrase: 'the library is made of words', note: 'a sentence about the library itself' },
     { phrase: 'consume all books', note: 'a phrase from a different kind of library' }
@@ -466,6 +468,7 @@
         '',
         msg(`search page: ${page.path}`),
         msg(`library location: ${babelLocationText(page.location)}`),
+        msg('the search file is constructed; the library location is unmodified'),
         '',
         msg('babel share · babel bookmark')
       ];
@@ -490,31 +493,32 @@
     return rows;
   }
 
-  function babelDiscoveriesRows(index = null) {
+  function babelPassagesRows(index = null) {
     if (index !== null) {
-      const entry = BABEL_DISCOVERIES[index - 1];
-      if (!entry) return [msg(`babel discoveries: no discovery ${index}`)];
+      const entry = BABEL_PASSAGES[index - 1];
+      if (!entry) return [msg(`babel passages: no passage ${index}`)];
       const page = babelEntryPage(entry);
       lastBabelBook = { type: 'search', phrase: page.phrase, location: page.location, path: page.path };
       return [
-        `<span class="a">babel</span>  discovery ${index} · ${esc(page.phrase)}`,
+        `<span class="a">babel</span>  passage ${index} · ${esc(page.phrase)}`,
         msg(entry.note),
         '',
         ...page.text.replace(/\n$/, '').split('\n').map(esc),
         '',
         msg(`search page: ${page.path}`),
         msg(`library location: ${babelLocationText(page.location)}`),
+        msg('the search file is constructed; the library location is unmodified'),
         '',
         msg('babel share · babel bookmark')
       ];
     }
 
     const rows = [
-      '<span class="a">babel</span>  discoveries',
-      msg('pages found in the stacks; each is a deterministic search page'),
+      '<span class="a">babel</span>  passages',
+      msg('selected passages from the stacks; curated, not visitor discoveries'),
       ''
     ];
-    BABEL_DISCOVERIES.forEach((entry, i) => {
+    BABEL_PASSAGES.forEach((entry, i) => {
       const page = babelEntryPage(entry);
       rows.push(
         `${i + 1}. <span class="a">${esc(entry.phrase)}</span>`,
@@ -523,7 +527,7 @@
         ''
       );
     });
-    rows.push(msg('open one with: babel discoveries open <n>'));
+    rows.push(msg('open one with: babel passages open <n>'));
     return rows;
   }
 
@@ -541,10 +545,11 @@
     if (target.type === 'search') {
       return [
         '<span class="a">babel</span>  coordinates',
-        msg(`search page: ${target.path}`),
-        msg(`library location: ${babelLocationText(target.location)}`),
+        msg(`constructed search page: ${target.path}`),
+        msg(`underlying library location: ${babelLocationText(target.location)} (unmodified)`),
         msg(`phrase: ${target.phrase}`),
         '',
+        msg('reading the library location shows the original page without the phrase'),
         msg('try: babel read ... · babel bookmark · babel catalogue')
       ];
     }
@@ -590,10 +595,22 @@
       '  the phrase with spaces replaced by hyphens.',
       '  read that file (babel read or cat) and it contains the phrase.',
       '  the same phrase always gives the same file and page.',
+      '  the search file is constructed; the library location is the',
+      '  unmodified generated page before the phrase was overlaid.',
       '',
-      'catalogue / discoveries / bookmarks:',
+      'limits and fidelity:',
+      '  pages are generated from a 32-bit hash of the address (FNV-1a),',
+      '  not stored. the library is therefore a deterministic approximation,',
+      '  not literally every possible page; different addresses can collide',
+      '  and some pages may be unreachable.',
+      '  search does not scan for the phrase; it derives an address for the',
+      '  phrase and overlays the characters onto that generated page, then',
+      '  writes the constructed page to the search path.',
+      '',
+      'catalogue / passages / bookmarks:',
       '  babel catalogue [open &lt;n&gt;]        curated pages',
-      '  babel discoveries [open &lt;n&gt;]      found pages',
+      '  babel passages [open &lt;n&gt;]        selected pages',
+      '  (babel discoveries is an alias)',
       '  babel bookmark [add &lt;name&gt;|open &lt;n&gt;|delete &lt;n&gt;]',
       '  babel bookmarks [clear]           local saved pages',
       '  babel coordinates                 last babel page',
@@ -965,7 +982,7 @@
     '  babel search <phrase>       find a phrase and write it to a search page\n' +
     '  babel coordinates           show the last babel page\n' +
     '  babel catalogue [open <n>]  browse curated pages\n' +
-    '  babel discoveries [open <n>] browse found pages\n' +
+    '  babel passages [open <n>] browse selected passages\n' +
     '  babel bookmark [add <name>|open <n>|delete <n>]\n' +
     '  babel bookmarks [clear]     list saved pages (local)\n' +
     '  babel ref                   anatomy and address format\n' +
@@ -992,9 +1009,10 @@
     'the underlying library page is <hexagon>-w<wall>-s<shelf>-v<volume>:<page>,\n' +
     'but the search file is the constructed page that contains the phrase.\n' +
     '\n' +
-    'catalogue / discoveries / bookmarks:\n' +
+    'catalogue / passages / bookmarks:\n' +
     '  babel catalogue [open <n>]         curated pages\n' +
-    '  babel discoveries [open <n>]       found pages\n' +
+    '  babel passages [open <n>]          selected pages\n' +
+    '  (babel discoveries is an alias)\n' +
     '  babel bookmark [add <name>|open <n>|delete <n>]\n' +
     '  babel bookmarks [clear]            local saved pages\n' +
     '  babel coordinates                  last babel page\n' +
@@ -2015,7 +2033,8 @@
   '       babel search <phrase>',
   '       babel coordinates',
   '       babel catalogue [open <n>]',
-  '       babel discoveries [open <n>]',
+  '       babel passages [open <n>]',
+  '       (babel discoveries is an alias)',
   '       babel bookmark [add <name>|open <n>|delete <n>]',
   '       babel bookmarks [clear]',
   '       babel ref',
@@ -2029,15 +2048,13 @@
   'the hexagon is a base-36 name; the same address gives the same page.',
   'search builds a page containing the phrase at ~/babel/search/<hex>/<slug>.txt.',
   'read that file and the phrase is in it; the underlying address is <hex>-w...:<p>.',
-  'catalogue and discoveries are curated search pages; bookmarks are local.',
+  'catalogue and passages are curated search pages; discoveries is an alias; bookmarks are local.',
   'babel share links use #babel/<address> or #babel/search/<hex>/<slug>.txt.',
   '',
   'filesystem: cd babel; ls; cd 0; ls w1; cd s1; ls v1; cat p1.txt'
 ];
 
-  const COMMANDS = {
-    help(args) {
-      const topics = {
+  const COMMAND_TOPICS = {
         help: ['usage: help [-a] [command]', 'show command help; use help -a for the other list'],
         ls: ['usage: ls [-a] [dir]', '-a includes hidden files'],
         cd: ['usage: cd [dir]', 'change directory; defaults to ~'],
@@ -2051,8 +2068,8 @@
         share: ['usage: share [command]', 'create a link that runs a command when opened; defaults to the previous command'],
         about: ['usage: about', 'display information about this site'],
         links: [
-          'usage: links [cat]',
-          '       links            list categories',
+          'usage: links [<category>|-<short>|--<category>]',
+          '       links              list categories',
           'show links; run alone or -h for options and categories'
         ],
         cmatrix: ['usage: cmatrix', 'start the Matrix screensaver; press q or Esc to stop'],
@@ -2112,12 +2129,30 @@
         reboot: ['usage: reboot', 'reload the page']
       };
 
+  const usageTip = (name) =>
+    COMMAND_TOPICS[name]
+      ? COMMAND_TOPICS[name].map((line) => (line ? msg(line) : ''))
+      : [];
+
+  const COMMANDS = {
+    help(args) {
       const topic = Array.isArray(args)
         ? args.find((arg) => !arg.startsWith('-'))?.toLowerCase()
         : null;
 
-      if (topic && hasOwn(topics, topic)) {
-        return topics[topic].map((line) => line ? msg(line) : '');
+      if (topic && hasOwn(COMMAND_TOPICS, topic)) {
+        return usageTip(topic);
+      }
+
+      if (topic) {
+        return [msg(`help: no topic "${topic}"`), ...usageTip('help')];
+      }
+
+      const unknownFlag = Array.isArray(args)
+        ? args.find((arg) => arg.startsWith('-') && arg !== '-a' && arg !== '--all')
+        : null;
+      if (unknownFlag) {
+        return [msg(`help: invalid option "${unknownFlag}"`), ...usageTip('help')];
       }
 
       const flagged =
@@ -2210,10 +2245,12 @@
     },
 
     ls(args) {
-      const flags = args.filter((arg) => arg.startsWith('-')).join('');
-      const all = flags.includes('a');
-      const arg = args.find((a) => !a.startsWith('-'));
-      const target = resolvePath(arg ?? '.');
+      const flags = args.filter((arg) => arg.startsWith('-'));
+      const positional = args.filter((arg) => !arg.startsWith('-'));
+      if (flags.some((flag) => !/^-a+$/.test(flag)) || positional.length > 1) return usageTip('ls');
+      const all = flags.join('').includes('a');
+      const arg = positional[0] ?? '.';
+      const target = resolvePath(arg);
       const node = lookup(target);
 
       if (!node) return [msg(`ls: cannot access '${arg ?? '.'}': No such file or directory`)];
@@ -2245,6 +2282,7 @@
     },
 
     cd(args) {
+      if (args.length > 1) return usageTip('cd');
       const arg = args[0] ?? '~';
       const target = resolvePath(arg);
       const node = lookup(target);
@@ -2257,12 +2295,13 @@
       return [];
     },
 
-    pwd() {
+    pwd(args) {
+      if (args.length) return usageTip('pwd');
       return [cwd];
     },
 
     cat(args) {
-      if (!args.length) return [msg('cat: missing file operand')];
+      if (!args.length) return usageTip('cat');
 
       const nodes = args.map((arg) => {
         const node = lookup(resolvePath(arg));
@@ -2315,13 +2354,13 @@
     },
 
     grep(args) {
-      if (args.length < 2) return [msg('grep: missing operand')];
+      if (args.length < 2) return usageTip('grep');
 
       let pattern;
       try {
         pattern = new RegExp(args[0]);
       } catch {
-        return [msg(`grep: ${args[0]}: invalid regular expression`)];
+        return [msg(`grep: ${args[0]}: invalid regular expression`), ...usageTip('grep')];
       }
       const target = resolvePath(args[1]);
       const node = lookup(target);
@@ -2362,16 +2401,16 @@
           showHidden = true;
         } else if (token === '-name') {
           pattern = args[++i];
-          if (pattern === undefined) return [msg("find: missing argument to '-name'")];
+          if (pattern === undefined) return [msg("find: missing argument to '-name'"), ...usageTip('find')];
         } else if (token.startsWith('-')) {
-          return [msg(`find: unknown predicate '${token}'`)];
+          return [msg(`find: unknown predicate '${token}'`), ...usageTip('find')];
         } else {
           positional.push(token);
         }
       }
 
       if (positional.length > 2) {
-        return [msg(`find: too many arguments: '${positional[2]}'`)];
+        return [msg(`find: too many arguments: '${positional[2]}'`), ...usageTip('find')];
       }
 
       const [first, second] = positional;
@@ -2384,20 +2423,20 @@
         arg = first;
         start = resolvePath(first);
 
-        if (!lookup(start)) return [msg(`find: ${first}: No such file or directory`)];
+        if (!lookup(start)) return [msg(`find: ${first}: No such file or directory`), ...usageTip('find')];
 
         if (second !== undefined) {
-          if (pattern !== null) return [msg(`find: paths must precede expression: '${second}'`)];
+          if (pattern !== null) return [msg(`find: paths must precede expression: '${second}'`), ...usageTip('find')];
           pattern = second;
         }
       } else {
-        if (second !== undefined) return [msg(`find: paths must precede expression: '${second}'`)];
+        if (second !== undefined) return [msg(`find: paths must precede expression: '${second}'`), ...usageTip('find')];
         pattern = first;
         start = resolvePath('.');
       }
 
       const node = lookup(start);
-      if (!node) return [msg(`find: ${arg ?? '.'}: No such file or directory`)];
+      if (!node) return [msg(`find: ${arg ?? '.'}: No such file or directory`), ...usageTip('find')];
 
       const match = pattern === null ? null : globToRegExp(pattern);
       const hits = [];
@@ -2452,7 +2491,9 @@
     },
 
     tree(args) {
+      if (args.length > 1) return usageTip('tree');
       const arg = args[0] ?? '.';
+      if (arg.startsWith('-') && arg !== '-') return usageTip('tree');
       const target = resolvePath(arg);
       const node = lookup(target);
 
@@ -2475,7 +2516,7 @@
       if (sub === 'ref' || sub === 'reference') return babelRefRows();
 
       if (sub === 'read' || sub === 'cat' || sub === 'open') {
-        if (!rest[0]) return [msg('usage: babel read <address>')];
+        if (!rest[0]) return usageTip('babel');
         const search = babelParseSearchPath(rest[0]);
         if (search) {
           const text = babelOverlay(babelPageText(search.location), search.phrase);
@@ -2492,7 +2533,8 @@
           return [
             msg(
               `babel: invalid address '${rest[0]}' (use <hexagon>-w<wall>-s<shelf>-v<volume>:<page> or ~/babel/search/<hexagon>/<slug>.txt)`
-            )
+            ),
+            ...usageTip('babel')
           ];
         }
         const text = babelPageText(location);
@@ -2513,14 +2555,18 @@
 
       if (sub === 'search' || sub === 'find') {
         const phrase = rest.join(' ').trim();
-        if (!phrase) return [msg('usage: babel search <phrase>')];
+        if (!phrase) return usageTip('babel');
         const normalized = babelNormalizePhrase(phrase).trim();
         if (!normalized) {
-          return [msg('babel: search phrase has no characters in the 29-symbol alphabet')];
+          return [
+            msg('babel: search phrase has no characters in the 29-symbol alphabet'),
+            ...usageTip('babel')
+          ];
         }
         if (normalized.length > BABEL_LINES * BABEL_WIDTH) {
           return [
-            msg(`babel: phrase is too long for one page (max ${BABEL_LINES * BABEL_WIDTH} characters)`)
+            msg(`babel: phrase is too long for one page (max ${BABEL_LINES * BABEL_WIDTH} characters)`),
+            ...usageTip('babel')
           ];
         }
         const { location, text } = babelSearchPage(normalized);
@@ -2538,23 +2584,23 @@
         if (action === 'open') {
           const index = Number(rest[1]);
           if (!Number.isInteger(index) || index < 1) {
-            return [msg('usage: babel catalogue [open <n>]')];
+            return usageTip('babel');
           }
           return babelCatalogueRows(index);
         }
         return babelCatalogueRows();
       }
 
-      if (sub === 'discoveries' || sub === 'discovery') {
+      if (sub === 'passages' || sub === 'passage' || sub === 'discoveries' || sub === 'discovery') {
         const action = (rest[0] || '').toLowerCase();
         if (action === 'open') {
           const index = Number(rest[1]);
           if (!Number.isInteger(index) || index < 1) {
-            return [msg('usage: babel discoveries [open <n>]')];
+            return usageTip('babel');
           }
-          return babelDiscoveriesRows(index);
+          return babelPassagesRows(index);
         }
-        return babelDiscoveriesRows();
+        return babelPassagesRows();
       }
 
       if (sub === 'bookmark' || sub === 'bookmarks') {
@@ -2568,7 +2614,7 @@
         if (action === 'open') {
           const index = Number(rest[1]);
           if (!Number.isInteger(index) || index < 1) {
-            return [msg('usage: babel bookmark open <n>')];
+            return usageTip('babel');
           }
           return babelBookmarkOpen(index);
         }
@@ -2576,7 +2622,7 @@
         if (action === 'delete') {
           const index = Number(rest[1]);
           if (!Number.isInteger(index) || index < 1) {
-            return [msg('usage: babel bookmark delete <n>')];
+            return usageTip('babel');
           }
           return babelBookmarkDelete(index);
         }
@@ -2605,21 +2651,24 @@
           } else if (location) {
             target = { type: 'read', location };
           } else {
-            return [msg('usage: babel share read <address>')];
+            return usageTip('babel');
           }
         } else if (rest[0] === 'search' || rest[0] === 'find') {
           const phrase = rest.slice(1).join(' ').trim();
-          if (!phrase) return [msg('usage: babel share search <phrase>')];
+          if (!phrase) return usageTip('babel');
           const normalized = babelNormalizePhrase(phrase).trim();
           if (!normalized) {
-            return [msg('babel: search phrase has no characters in the 29-symbol alphabet')];
+            return [
+              msg('babel: search phrase has no characters in the 29-symbol alphabet'),
+              ...usageTip('babel')
+            ];
           }
           const location = babelSearchLocation(normalized);
           target = { type: 'search', phrase: normalized, location, path: babelSearchPath(normalized, location) };
         } else if (rest[0] === 'random') {
           target = { type: 'read', location: babelRandomLocation() };
         } else {
-          return [msg('usage: babel share [read <address>|search <phrase>|random]')];
+          return usageTip('babel');
         }
 
         if (!target) return [msg('babel share: nothing to share yet')];
@@ -2629,7 +2678,8 @@
       return BABEL_HELP.map((line) => (line ? msg(line) : ''));
     },
 
-    fastfetch() {
+    fastfetch(args) {
+      if (args.length) return usageTip('fastfetch');
       return [
         ...ART,
         '',
@@ -2644,7 +2694,8 @@
       ];
     },
 
-    about() {
+    about(args) {
+      if (args.length) return usageTip('about');
       return [
         `Hi, I'm L00OL.`,
         '',
@@ -2663,7 +2714,7 @@
 
     sudo(args) {
       const command = args.join(' ').trim();
-      if (!command) return [msg('usage: sudo <command>')];
+      if (!command) return usageTip('sudo');
       if (command === 'make me a sandwich') return ['okay.'];
 
       write(msg('[sudo] password for lol:'));
@@ -2697,7 +2748,6 @@
 
     links(args) {
       const flag = args[0];
-      const hint = msg("run 'links' to see categories");
 
       if (!flag || flag === '-h' || flag === '--help') {
         const row = (short, name, desc) => {
@@ -2729,9 +2779,9 @@
       } else if (flag.startsWith('-')) {
         const short = flag.slice(1).toLowerCase();
         key = short.length === 1 && hasOwn(LINK_SHORT, short) ? LINK_SHORT[short] : undefined;
-        if (!key) return [msg(`links: unrecognized option '${flag}'`), hint];
+        if (!key) return [msg(`links: unrecognized option '${flag}'`), ...usageTip('links')];
       } else {
-        return [msg(`links: unrecognized argument '${flag}'`), hint];
+        return [msg(`links: unrecognized argument '${flag}'`), ...usageTip('links')];
       }
 
       if (key === 'all') {
@@ -2739,31 +2789,36 @@
       }
 
       if (!key || !hasOwn(LINKS, key)) {
-        return [msg(`links: unrecognized option '${flag}'`), hint];
+        return [msg(`links: unrecognized option '${flag}'`), ...usageTip('links')];
       }
 
       return linkRows(key);
     },
 
-    date() {
+    date(args) {
+      if (args.length) return usageTip('date');
       const now = new Date();
       const snark = now.getHours() >= 3 && now.getHours() < 6 ? '  — still awake?' : '';
       return [now.toString() + snark];
     },
 
-    '42'() {
+    '42'(args) {
+      if (args.length) return usageTip('42');
       return ['the answer to life, the universe, and everything'];
     },
 
-    lol() {
+    lol(args) {
+      if (args.length) return usageTip('lol');
       return ["what's funny."];
     },
 
-    bruh() {
+    bruh(args) {
+      if (args.length) return usageTip('bruh');
       return ['i know.'];
     },
 
-    owo() {
+    owo(args) {
+      if (args.length) return usageTip('owo');
       return ['not that kind of terminal.'];
     },
 
@@ -2772,16 +2827,19 @@
       return [];
     },
 
-    clear() {
+    clear(args) {
+      if (args.length) return usageTip('clear');
       return null;
     },
 
-    cmatrix() {
+    cmatrix(args) {
+      if (args.length) return usageTip('cmatrix');
       matrixRain();
       return [];
     },
 
-    mandelbrot() {
+    mandelbrot(args) {
+      if (args.length) return usageTip('mandelbrot');
       const launch = () => {
         if (!openMandelbrotExplorer()) return [msg('mandelbrot: could not start explorer')];
         return [];
@@ -2797,27 +2855,32 @@
       });
     },
 
-    snake() {
+    snake(args) {
+      if (args.length) return usageTip('snake');
       snakeGame();
       return [];
     },
 
-    tetris() {
+    tetris(args) {
+      if (args.length) return usageTip('tetris');
       tetrisGame();
       return [];
     },
 
     life(args) {
       const list = Array.isArray(args) ? args : [];
-      const edit = list.some((a) => a === '-e' || a === '--edit');
-      const named = list.find(
-        (a) => !a.startsWith('-') && hasOwn(LIFE_PATTERNS, a.toLowerCase())
-      );
-      lifeGame({ edit, pattern: named ? named.toLowerCase() : null });
+      const flags = list.filter((a) => a.startsWith('-'));
+      const positional = list.filter((a) => !a.startsWith('-'));
+      if (flags.some((flag) => flag !== '-e' && flag !== '--edit')) return usageTip('life');
+      if (positional.length > 1) return usageTip('life');
+      const named = positional[0];
+      if (named !== undefined && !hasOwn(LIFE_PATTERNS, named.toLowerCase())) return usageTip('life');
+      lifeGame({ edit: flags.length > 0, pattern: named ? named.toLowerCase() : null });
       return [];
     },
 
-    dvd() {
+    dvd(args) {
+      if (args.length) return usageTip('dvd');
       const reduce =
         window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (reduce) {
@@ -2828,27 +2891,32 @@
       return [];
     },
 
-    break() {
+    break(args) {
+      if (args.length) return usageTip('break');
       smashWindow();
       return [];
     },
 
-    matrix() {
+    matrix(args) {
+      if (args.length) return usageTip('matrix');
       matrixRain();
       return [];
     },
 
-    crt() {
+    crt(args) {
+      if (args.length) return usageTip('crt');
       screenOn();
       return [];
     },
 
-    'stillalive'() {
+    'stillalive'(args) {
+      if (args.length) return usageTip('stillalive');
       stillAlive();
       return [];
     },
 
-    reboot() {
+    reboot(args) {
+      if (args.length) return usageTip('reboot');
       write(msg('rebooting...'));
       input.disabled = true;
       setTimeout(() => window.location.reload(), 700);
@@ -2894,6 +2962,10 @@
     }
 
     if (name.toLowerCase() === 'clear') {
+      if (args.length) {
+        write(usageTip('clear'));
+        return;
+      }
       rows = [];
       offset = 0;
       render();
