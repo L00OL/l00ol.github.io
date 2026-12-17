@@ -55,6 +55,8 @@
   const BABEL_PAGE_MAX = 29n ** BigInt(BABEL_PAGE_CHARS);
   const BABEL_BASE29_GROUP = 29n ** 8n;
   const BABEL_HUGE_PREFIX = '~';
+
+  // 256-bit splitmix64 hash/PRNG for deterministic page generation
   const BABEL_HASH_MASK64 = (1n << 64n) - 1n;
   const BABEL_HASH_LANE_SEEDS = [
     0x2360ed858baaa11en,
@@ -100,17 +102,6 @@
     };
   }
 
-  function babelRandomU32(seed) {
-    let state = seed >>> 0;
-    return () => {
-      state = (state + 0x6d2b79f5) >>> 0;
-      let t = state;
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
   function babelBase36(random, length) {
     let out = '';
     for (let i = 0; i < length; i++) {
@@ -142,34 +133,54 @@
     const text = String(raw).trim();
     if (!text) return null;
 
+    // Reject excessively long hexagons early (DoS prevention)
+    const hexPrefixMatch = text.match(/^([0-9a-z~]+)/);
+    if (hexPrefixMatch && hexPrefixMatch[1].startsWith(BABEL_HUGE_PREFIX)) {
+      if (hexPrefixMatch[1].length > 1 + BABEL_MAX_HEX_LEN) return null;
+    }
+
     // filesystem-style: .../babel/<hex>/w<wall>/s<shelf>/v<volume>/p<page>.txt
     const fsMatch = /(?:^|\/)babel\/([0-9a-z~]+)\/w([0-9]+)\/s([0-9]+)\/v([0-9]+)\/p([0-9]+)\.txt$/.exec(text);
     if (fsMatch) {
+      const hexagon = fsMatch[1].toLowerCase();
+      // Long hexagons encode the full page; coordinates are meaningless.
+      if (hexagon.startsWith(BABEL_HUGE_PREFIX)) {
+        return babelMakeLocation(hexagon, 1, 1, 1, 1);
+      }
       const wall = babelParseCoordinate(fsMatch[2], 1, BABEL_WALLS);
       const shelf = babelParseCoordinate(fsMatch[3], 1, BABEL_SHELVES);
       const volume = babelParseCoordinate(fsMatch[4], 1, BABEL_VOLUMES);
       const page = babelParseCoordinate(fsMatch[5], 1, BABEL_PAGES);
       if (wall === null || shelf === null || volume === null || page === null) return null;
-      return babelMakeLocation(fsMatch[1].toLowerCase(), wall, shelf, volume, page);
+      return babelMakeLocation(hexagon, wall, shelf, volume, page);
     }
 
     // full library address: <hex>-w<wall>-s<shelf>-v<volume>[:<page>]
     const full = /^([0-9a-z~]+)-w([0-9]+)-s([0-9]+)-v([0-9]+)(?::([0-9]+))?$/.exec(text);
     if (full) {
+      const hexagon = full[1].toLowerCase();
+      // Long hexagons encode the full page; coordinates are meaningless.
+      if (hexagon.startsWith(BABEL_HUGE_PREFIX)) {
+        return babelMakeLocation(hexagon, 1, 1, 1, 1);
+      }
       const wall = babelParseCoordinate(full[2], 1, BABEL_WALLS);
       const shelf = babelParseCoordinate(full[3], 1, BABEL_SHELVES);
       const volume = babelParseCoordinate(full[4], 1, BABEL_VOLUMES);
       const page = full[5] ? babelParseCoordinate(full[5], 1, BABEL_PAGES) : 1;
       if (wall === null || shelf === null || volume === null || page === null) return null;
-      return babelMakeLocation(full[1].toLowerCase(), wall, shelf, volume, page);
+      return babelMakeLocation(hexagon, wall, shelf, volume, page);
     }
 
     // <hex>:<page>, defaulting to the first volume
     const short = /^([0-9a-z~]+):([0-9]+)$/.exec(text);
     if (short) {
+      const hexagon = short[1].toLowerCase();
+      if (hexagon.startsWith(BABEL_HUGE_PREFIX)) {
+        return babelMakeLocation(hexagon, 1, 1, 1, 1);
+      }
       const page = babelParseCoordinate(short[2], 1, BABEL_PAGES);
       if (page === null) return null;
-      return babelMakeLocation(short[1].toLowerCase(), 1, 1, 1, page);
+      return babelMakeLocation(hexagon, 1, 1, 1, page);
     }
 
     // <hex> only, defaulting to w1-s1-v1:p1
@@ -197,7 +208,11 @@
     return `${BABEL_HUGE_PREFIX}${value.toString(36)}`;
   }
 
+  // Maximum valid long hexagon length (~3040 chars for 29^3200 in base 36)
+  const BABEL_MAX_HEX_LEN = 3100;
+
   function babelDecodePage(hex) {
+    if (hex.length > BABEL_MAX_HEX_LEN) return null;
     let value = 0n;
     for (const char of hex.toLowerCase()) {
       const digit = /[0-9]/.test(char)
@@ -270,37 +285,48 @@
     return `~/babel/search/${babelSearchId(phrase)}/${babelSearchSlug(phrase)}.txt`;
   }
 
-  function babelSearchBaseLocation(phrase) {
-    const random = babelRandom256(`babel-search-base:${phrase}`);
+  // Hash-derived position for natural-looking placement (not always centered)
+  function babelSearchPosition(phrase) {
+    const random = babelRandom256(`babel-search-pos:${phrase}`);
+    const pos = Math.floor(random() * (BABEL_PAGE_CHARS - phrase.length + 1));
     return {
+      line: Math.floor(pos / BABEL_WIDTH) + 1,
+      index: (pos % BABEL_WIDTH) + 1,
+      endLine: Math.floor((pos + phrase.length - 1) / BABEL_WIDTH) + 1
+    };
+  }
+
+  function babelSearchOffset(phrase) {
+    const pos = babelSearchPosition(phrase);
+    return (pos.line - 1) * BABEL_WIDTH + pos.index - 1;
+  }
+
+  function babelSearchPage(rawPhrase) {
+    const phrase = babelNormalizePhrase(rawPhrase);
+    if (!phrase) return null;
+
+    // Deterministic base location from phrase
+    const random = babelRandom256(`babel-search-base:${phrase}`);
+    const baseLocation = {
       hexagon: babelBase36(random, 32),
       wall: 1 + Math.floor(random() * BABEL_WALLS),
       shelf: 1 + Math.floor(random() * BABEL_SHELVES),
       volume: 1 + Math.floor(random() * BABEL_VOLUMES),
       page: 1 + Math.floor(random() * BABEL_PAGES)
     };
-  }
 
-  function babelOverlayContent(content, phrase) {
-    const offset = babelSearchOffset(phrase);
-    const chars = content.split('');
-    for (let i = 0; i < phrase.length; i++) {
-      const index = offset + i;
-      if (index >= BABEL_PAGE_CHARS) break;
-      chars[index] = phrase[i];
-    }
-    return chars.join('');
-  }
-
-  function babelSearchPage(rawPhrase) {
-    const phrase = babelNormalizePhrase(rawPhrase);
-    if (!phrase) return null;
-    const baseLocation = babelSearchBaseLocation(phrase);
     const baseContent = babelPageContent(baseLocation);
     if (baseContent === null) return null;
-    const content = babelOverlayContent(baseContent, phrase);
+
+    // Overlay phrase at hash-derived position (looks natural, not centered)
+    const pos = babelSearchPosition(phrase);
+    const offset = (pos.line - 1) * BABEL_WIDTH + pos.index - 1;
+    let content = baseContent.slice(0, offset) + phrase + baseContent.slice(offset + phrase.length);
+
+    // Encode full page as long hexagon
     const encoded = babelEncodePage(content);
     if (!encoded) return null;
+
     const location = {
       hexagon: encoded,
       wall: 1,
@@ -308,12 +334,14 @@
       volume: 1,
       page: 1
     };
+
     return {
       phrase,
       location,
       text: babelPageText(location),
       content,
-      path: babelSearchAliasPath(phrase)
+      path: babelSearchAliasPath(phrase),
+      position: pos
     };
   }
 
@@ -352,6 +380,7 @@
     const phrase = babelSearchUnslug(match[1]);
     if (phrase === null) return null;
 
+    // Create the search page synchronously
     const page = babelSearchPage(phrase);
     if (!page) return null;
     if (babelSearchId(phrase) !== id) return null;
@@ -377,7 +406,7 @@
   }
 
   function babelRandomLocation() {
-    const random = babelRandomU32((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0);
+    const random = babelRandom256(`babel-random:${Date.now()}:${Math.random()}`);
     return {
       hexagon: babelBase36(random, 32),
       wall: 1 + Math.floor(random() * BABEL_WALLS),
@@ -387,30 +416,13 @@
     };
   }
 
-  function babelSearchOffset(phrase) {
-    if (phrase.length <= BABEL_WIDTH) {
-      const line = 20;
-      return (line - 1) * BABEL_WIDTH + Math.floor((BABEL_WIDTH - phrase.length) / 2);
-    }
-    return Math.max(0, Math.floor((BABEL_LINES * BABEL_WIDTH - phrase.length) / 2));
-  }
-
-  function babelSearchPosition(phrase) {
-    const offset = babelSearchOffset(phrase);
-    const endOffset = offset + phrase.length - 1;
-    return {
-      line: Math.floor(offset / BABEL_WIDTH) + 1,
-      index: (offset % BABEL_WIDTH) + 1,
-      endLine: Math.floor(endOffset / BABEL_WIDTH) + 1
-    };
-  }
-
   function babelNormalizePhrase(phrase) {
     return phrase
       .toLowerCase()
       .split('')
       .filter((char) => BABEL_ALPHABET.includes(char))
-      .join('');
+      .join('')
+      .trim();
   }
 
   function babelDroppedChars(phrase) {
@@ -434,13 +446,13 @@
       'the library of babel',
       'an infinite catalogue of every possible page.',
       '',
-      '∞ possible books · 410 pages per book · 3200 characters per page',
+      '∞ possible books · 410 pages per volume · 3200 characters per page',
       'an infinite library of hexagonal galleries: 4 walls, 5 shelves,',
-      '32 volumes, 410 pages per gallery. each page is 40 x 80 characters.',
+      '32 volumes, 410 pages per volume. each page is 40 x 80 characters.',
       '',
       row('babel random', 'open a random page'),
       row('babel read &lt;address&gt;', 'read a page'),
-      row('babel search &lt;phrase&gt;', 'find a phrase and write it to a search page'),
+      row('babel search &lt;phrase&gt;', 'build a search page with the phrase'),
       row('babel catalogue', 'browse curated pages'),
       row('babel passages', 'browse selected passages'),
       row('babel bookmarks', 'list saved pages'),
@@ -461,21 +473,21 @@
   function babelReadRows(location, text, note) {
     const lines = text.replace(/\n$/, '').split('\n');
     return [
-      `<span class="a">babel</span>  ${esc(babelLocationText(location))}`,
+      `<span class="a">babel</span>  ${esc(babelAddressShort(location))}`,
       msg(note || `${babelPageTitle(location)} · page ${location.page} of ${BABEL_PAGES}`),
       '',
       ...lines.map(esc),
       '',
-      msg(`${babelLocationText(location)} · babel random for another page · babel search &lt;phrase&gt; to find a phrase`)
+      msg(`${babelAddressShort(location)} · babel random for another page · babel search &lt;phrase&gt; to find a phrase`)
     ];
   }
 
-  function babelSearchRows(phrase, location, text, dropped, path) {
+  function babelSearchRows(phrase, location, text, dropped, path, page) {
     const lines = text.replace(/\n$/, '').split('\n');
-    const position = babelSearchPosition(phrase);
+    const position = page?.position || { line: 1, index: 1, endLine: 1 };
     return [
       '<span class="a">babel</span>  search',
-      msg(`exact match · phrase: ${phrase}`),
+      msg(`normalized match · phrase: ${phrase}`),
       ...(dropped.length
         ? [msg(`normalized to the ${BABEL_ALPHABET.length}-symbol alphabet; dropped: ${dropped.map((char) => `"${char}"`).join(', ')}`)]
         : []),
@@ -484,13 +496,12 @@
       msg(`${babelPageTitle(location)} · page ${location.page} of ${BABEL_PAGES}`),
       msg(`phrase starts at line ${position.line}, index ${position.index}`),
       '',
-      msg(`match — line ${position.line}, index ${position.index}`),
+      msg(`match — line ${position.line}, index ${position.index}${position.endLine > position.line ? `–${position.endLine}` : ''}`),
       `  ${esc(lines[position.line - 1] || '')}`,
       '',
       ...lines.map(esc),
       '',
-      msg('the long hexagon encodes this full page, so the phrase is in the page itself.'),
-      msg('long hexagons starting with ~ are page encodings; short hexagons are seeded galleries.'),
+      msg('the long hexagon encodes this full page; reading it returns the phrase.'),
       msg('same phrase gives the same page and address; no scan and no overlay.'),
       '',
       msg(`babel share read ${quoteArg(path)} — copy a link to this page`)
@@ -506,9 +517,8 @@
       '',
       ...lines.map(esc),
       '',
-      msg('this is a real page: the long hexagon encodes the full 3200 characters,'),
-      msg('so reading the address returns this page with the phrase in it.'),
-      msg('same phrase gives the same page and address; babel search rebuilds it.'),
+      msg('the long hexagon encodes this full page; reading it returns the phrase.'),
+      msg('same phrase gives the same page and address; no scan and no overlay.'),
       msg('full address: babel address'),
       '',
       msg(`babel share read ${quoteArg(path)} — copy a link to this page`)
@@ -516,7 +526,10 @@
   }
 
   function babelFsPath(location) {
-    return `~/babel/${location.hexagon}/w${location.wall}/s${location.shelf}/v${location.volume}/p${location.page}.txt`;
+    const hex = location.hexagon.length > 64
+      ? `${location.hexagon.slice(0, 25)}…${location.hexagon.slice(-12)}`
+      : location.hexagon;
+    return `~/babel/${hex}/w${location.wall}/s${location.shelf}/v${location.volume}/p${location.page}.txt`;
   }
 
   const BABEL_CATALOGUE = [
@@ -554,7 +567,7 @@
 
   const BABEL_PASSAGES = [
     { phrase: 'hello, world.', note: 'a notable greeting' },
-    { phrase: 'the answer is 42', note: 'a familiar answer in an unexpected place' },
+    { phrase: 'the answer is forty two', note: 'a familiar answer in an unexpected place' },
     { phrase: 'the library is made of words', note: 'a sentence about the library itself' },
     { phrase: 'consume all books', note: 'a phrase from a different kind of library' }
   ];
@@ -591,7 +604,7 @@
         '',
         msg(`search page: ${page.path}`),
         msg(`library location: ${babelAddressShort(page.location)} — full address: babel address`),
-        msg('the long hexagon encodes this full page; reading it returns the phrase'),
+        msg('the long hexagon encodes this full page; reading it returns the phrase.'),
         '',
         msg('babel share · babel bookmark')
       ];
@@ -632,7 +645,7 @@
         '',
         msg(`search page: ${page.path}`),
         msg(`library location: ${babelAddressShort(page.location)} — full address: babel address`),
-        msg('the long hexagon encodes this full page; reading it returns the phrase'),
+        msg('the long hexagon encodes this full page; reading it returns the phrase.'),
         '',
         msg('babel share · babel bookmark')
       ];
@@ -698,14 +711,14 @@
         msg(`library location: ${babelAddressShort(target.location)} — full address: babel address`),
         msg(`phrase: ${target.phrase}`),
         '',
-        msg('the long hexagon encodes this full page; reading the address returns the phrase'),
+        msg('the long hexagon encodes this full page; reading it returns the phrase.'),
         msg('try: babel read ... · babel bookmark · babel catalogue')
       ];
     }
 
     return [
       '<span class="a">babel</span>  coordinates',
-      msg(`library location: ${babelLocationText(target.location)}`),
+      msg(`library location: ${babelAddressShort(target.location)}`),
       msg(`file: ${babelFsPath(target.location)}`),
       '',
       msg('try: babel read ... · babel bookmark · babel catalogue')
@@ -718,6 +731,7 @@
       '',
       'a gallery is a base-36 name (0-9, a-z).',
       'the name can be any length; the root ~/babel lists one gallery per digit.',
+      '(random galleries use 32 characters; any base-36 string is valid.)',
       '',
       'each gallery:',
       '  4 walls (w1-w4)',
@@ -727,7 +741,7 @@
       `  each page: ${BABEL_LINES} lines x ${BABEL_WIDTH} characters (${BABEL_LINES * BABEL_WIDTH} characters)`,
       '',
       'address:',
-      '  &lt;hexagon&gt;-w&lt;wall&gt;-s&lt;shelf&gt;-v&lt;volume&gt;:&lt;page&gt',
+      '  &lt;hexagon&gt;-w&lt;wall&gt;-s&lt;shelf&gt;-v&lt;volume&gt;:&lt;page&gt;',
       'example:',
       '  0-w1-s1-v1:1',
       '',
@@ -737,28 +751,19 @@
       'the same address always gives the same page.',
       'addresses are unbounded; the tree is too deep to list.',
       '',
-      'search pages:',
-      '  babel search &lt;phrase&gt; builds a page containing the phrase,',
-      '  then encodes that full 3200-character page as a long hexagon.',
-      '  the long hexagon starts with ~ and is the real address;',
-      '  ~/babel/search/&lt;id&gt;/&lt;slug&gt;.txt is a short alias for it.',
-      '  read either one and the page contains the phrase.',
-      '  the same phrase always gives the same long hexagon and alias.',
-      '',
-      'address shapes:',
-      '  short 32-character hexagons are seeded galleries; their pages',
-      '  are generated deterministically from a 256-bit hash of the address.',
-      '  they are a subset of all possible pages, not a stored catalogue.',
-      '  a long ~hexagon encodes the whole page directly, so search is',
-      '  a real lookup rather than an overlay on an unrelated page.',
+      'the hexagon is a base-36 name (short) or page encoding (long).',
+      '  short hexagons: seeded galleries, pages generated from address.',
+      '  long ~hexagons: encode the full page directly.',
+      '  search builds a page with the phrase, then encodes it as a long hexagon.',
+      '  phrase position is hash-derived (looks natural, not centered).',
+      '  no overlay, no scan — the phrase is in the encoded page.',
       '  babel address copies the full long hexagon to the clipboard.',
       '',
       'limits and fidelity:',
-      '  pages are not stored; short-gallery pages are generated from the',
-      '  address, and search pages are encoded from their full content.',
-      '  the 256-bit seed makes collisions negligible; the library is still',
+      '  pages are not stored; short-gallery pages from address,',
+      '  search pages encoded from their full content.',
+      '  the 256-bit hash makes collisions negligible; the library is still',
       '  a deterministic model, not a literal infinite set of stored books.',
-      '  search does not scan the library; it constructs and encodes the page.',
       '',
       'catalogue / passages / bookmarks:',
       '  babel catalogue [open &lt;n&gt;]        curated pages',
@@ -769,7 +774,7 @@
       '  babel coordinates                 last babel page',
       '',
       'share links:',
-      '  #babel/&lt;address&gt;                  open a coordinate (long hexagons work)',
+      '  #babel/&lt;address&gt;                  open a coordinate (any seed works)',
       '  #babel/search/&lt;id&gt;/&lt;slug&gt;.txt     open a search page alias',
       '',
       'borges counts 25 symbols (22 letters); this site uses the',
@@ -800,7 +805,32 @@
     try {
       const raw = localStorage.getItem(BABEL_BOOKMARKS_KEY);
       const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      if (!Array.isArray(parsed)) return [];
+
+      // Validate and filter bookmark entries
+      const valid = parsed.filter((b) => {
+        if (!b || typeof b !== 'object') return false;
+        if (typeof b.name !== 'string') return false;
+        if (b.kind !== 'search' && b.kind !== 'read') return false;
+        if (typeof b.createdAt !== 'number') return false;
+        if (b.kind === 'search') {
+          if (typeof b.phrase !== 'string') return false;
+          if (!b.location || typeof b.location !== 'object') return false;
+          if (typeof b.location.hexagon !== 'string') return false;
+          if (typeof b.path !== 'string') return false;
+        } else {
+          if (!b.location || typeof b.location !== 'object') return false;
+          if (typeof b.location.hexagon !== 'string') return false;
+        }
+        return true;
+      });
+
+      // Save back if any were removed
+      if (valid.length !== parsed.length) {
+        try { localStorage.setItem(BABEL_BOOKMARKS_KEY, JSON.stringify(valid)); } catch {}
+      }
+
+      return valid;
     } catch {
       return [];
     }
@@ -1133,7 +1163,7 @@
     '  babel                       introduce the library (landing)\n' +
     '  babel random                open a random page\n' +
     '  babel read <address>        read a page\n' +
-    '  babel search <phrase>       find a phrase and write it to a search page\n' +
+    '  babel search <phrase>       build a search page with the phrase\n' +
     '  babel coordinates           show the last babel page\n' +
     '  babel catalogue [open <n>]  browse curated pages\n' +
     '  babel passages [open <n>] browse selected passages\n' +
@@ -1151,19 +1181,19 @@
     'like the original online library, so ordinary english searches work.\n' +
     '\n' +
     'search pages:\n' +
-    '  babel search <phrase> builds a page containing the phrase,\n' +
-    '  then encodes that full 3200-character page as a long hexagon.\n' +
-    '  the long hexagon starts with ~ and is the real address;\n' +
-    '  ~/babel/search/<id>/<slug>.txt is a short alias for it.\n' +
-    '  read either one and the page contains the phrase:\n' +
+    '  babel search <phrase> builds a page containing the phrase\n' +
+    '  at a hash-derived position, then encodes the full page\n' +
+    '  as a long ~hexagon. the alias ~/babel/search/<id>/<slug>.txt\n' +
+    '  points to the same page. read either and the phrase is there:\n' +
     '    babel read ~/babel/search/<id>/<slug>.txt\n' +
     '    cat ~/babel/search/<id>/<slug>.txt\n' +
     '\n' +
     'the same phrase always gives the same long hexagon and alias.\n' +
-    'short 32-character hexagons are seeded galleries; their pages are\n' +
-    'generated from a 256-bit hash of the address. long ~hexagons encode\n' +
-    'the whole page directly, so search is a real lookup, not an overlay.\n' +
-    '  babel address copies the full long hexagon to the clipboard.\n' +
+    'short 32-char hexagons: seeded galleries, pages generated from address.\n' +
+    'long ~hexagons: encode the full page directly (search pages).\n' +
+    'position is hash-derived (looks natural, not centered).\n' +
+    'no overlay, no scan — the phrase is in the encoded page.\n' +
+    '  babel address copies the full long hexagon to clipboard.\n' +
     '\n' +
     'catalogue / passages / bookmarks:\n' +
     '  babel catalogue [open <n>]         curated pages\n' +
@@ -1176,6 +1206,26 @@
     'share links:\n' +
     '  #babel/<address>                   open a coordinate (long hexagons work)\n' +
     '  #babel/search/<id>/<slug>.txt      open a search page alias\n';
+
+  const BABEL_SEARCH_README =
+    'babel search\n' +
+    '\n' +
+    'search pages are built, not found.\n' +
+    'the phrase is written into a page at a hash-derived position,\n' +
+    'then the full page is encoded as a long ~hexagon.\n' +
+    '\n' +
+    'the same phrase always produces the same page and address.\n' +
+    'there is no scan, no overlay, and nothing is stored.\n' +
+    '\n' +
+    'usage:\n' +
+    '  babel search <phrase>        build and open a search page\n' +
+    '  babel read ~/babel/search/<id>/<slug>.txt\n' +
+    '  cat ~/babel/search/<id>/<slug>.txt\n' +
+    '\n' +
+    'filesystem:\n' +
+    '  ~/babel/search/               search index\n' +
+    '  ~/babel/search/<id>/          search results for a phrase id\n' +
+    '  ~/babel/search/<id>/<slug>.txt  the search page\n';
 
 // filesystem
   const FS = {
@@ -1642,8 +1692,8 @@
       decoded = raw.slice(1).trim();
     }
 
-    // Shared Mandelbrot views keep their data in the hash too.
-    if (decoded.startsWith('mandelbrot=')) return 'mandelbrot';
+    // Shared fractal views keep their data in the hash too.
+    if (decoded.startsWith('fractal=') || decoded.startsWith('mandelbrot=')) return 'fractal';
 
     // Share links of the form #babel/<address> or #babel/search/<id>/<slug>.txt
     if (decoded.startsWith('babel/')) {
@@ -1706,7 +1756,12 @@
 
   const msg = (text) => `<span class="dim">${esc(text)}</span>`;
 
-  const isDir = (node) => node !== null && typeof node === 'object';
+  const isDir = (node) => {
+    if (node === null || typeof node !== 'object') return false;
+    // Babel nodes with page > 0 are files, not directories
+    if (node[BABEL_NODE] === true && typeof node.page === 'number' && node.page > 0) return false;
+    return true;
+  };
 
   const byName = (a, b) => a.localeCompare(b);
 
@@ -1772,7 +1827,7 @@
   let tetrisRunning = false;
   let lifeRunning = false;
   let stillAliveRunning = false;
-  let mandelbrotRunning = false;
+  let fractalRunning = false;
   let saverOn = false;
   let smashing = false;
   let konami = [];
@@ -1784,7 +1839,7 @@
       tetrisRunning ||
       lifeRunning ||
       stillAliveRunning ||
-      mandelbrotRunning ||
+      fractalRunning ||
       saverOn ||
       smashing ||
       !!yesTimer
@@ -2084,16 +2139,16 @@
     a: 'all'
   };
 
-  let mandelbrotScriptPromise = null;
+  let fractalScriptPromise = null;
 
-  function loadMandelbrotScript() {
+  function loadFractalScript() {
     const ready = () =>
       !!window.ZerozeroMandelbrot && typeof window.ZerozeroMandelbrot.open === 'function';
 
     if (ready()) return Promise.resolve(true);
-    if (mandelbrotScriptPromise) return mandelbrotScriptPromise;
+    if (fractalScriptPromise) return fractalScriptPromise;
 
-    mandelbrotScriptPromise = new Promise((resolve) => {
+    fractalScriptPromise = new Promise((resolve) => {
       const script = document.createElement('script');
       script.src = assetUrl(`mandelbrot.js${SCRIPT_QUERY}`);
       script.async = true;
@@ -2108,7 +2163,7 @@
         script.removeEventListener('error', onError);
         const ok = loaded && ready();
         if (!ok) {
-          mandelbrotScriptPromise = null;
+          fractalScriptPromise = null;
           script.remove();
         }
         resolve(ok);
@@ -2122,19 +2177,19 @@
       (document.head || document.documentElement).appendChild(script);
     });
 
-    return mandelbrotScriptPromise;
+    return fractalScriptPromise;
   }
 
-  function openMandelbrotExplorer() {
+  function openFractalExplorer(type = 'mandelbrot') {
     const api = window.ZerozeroMandelbrot;
     if (!api || typeof api.open !== 'function') return false;
 
-    mandelbrotRunning = true;
+    fractalRunning = true;
     let opened = false;
     try {
       opened = api.open({
         onExit: () => {
-          mandelbrotRunning = false;
+          fractalRunning = false;
         },
         shareUrl: (hash) => shareWithHash(hash),
         copy: copyText
@@ -2142,7 +2197,7 @@
     } catch {
       opened = false;
     }
-    if (!opened) mandelbrotRunning = false;
+    if (!opened) fractalRunning = false;
     return !!opened;
   }
 
@@ -2203,14 +2258,49 @@
   '',
   'address: <hexagon>-w<wall>-s<shelf>-v<volume>:<page>',
   'the hexagon is a base-36 name; the same address gives the same page.',
-  'search builds a page containing the phrase and encodes it as a long',
-  '  hexagon starting with ~; ~/babel/search/<id>/<slug>.txt is an alias.',
+  'search builds a page with the phrase, encodes it as a long hexagon.',
+  '  the hexagon is the page encoding; ~/babel/search/<id>/<slug>.txt is an alias.',
   'read either and the phrase is in the page itself; no overlay or scan.',
   'catalogue and passages are curated search pages; discoveries is an alias; bookmarks are local.',
   'babel share links use #babel/<address> or #babel/search/<id>/<slug>.txt.',
   '',
   'filesystem: cd babel; ls; cd 0; ls w1; cd s1; ls v1; cat p1.txt'
 ];
+
+  // Fractal help is longer than a phone-width terminal can show, so narrow
+  // screens get a compact version of the same information.
+  function fractalTopic() {
+    if (maxChars >= 60) {
+      return [
+        'usage: fractal [-m|-j|-b]',
+        '  -m, --mandelbrot    Mandelbrot set (default)',
+        '  -j, --julia         Julia set',
+        '  -b, --burningship   Burning Ship fractal',
+        '',
+        'controls:',
+        '  drag / arrows / WASD   pan',
+        '  wheel / +/-            zoom',
+        '  0 / r                  reset view',
+        '  c / [ share ]          copy share link',
+        '  t                      cycle type (M/J/B)',
+        '  p                      cycle palette',
+        '  j                      cycle Julia constant (julia only)',
+        '  e                      export PNG',
+        '  q / esc / ctrl+c       quit'
+      ];
+    }
+    return [
+      'usage: fractal [-m|-j|-b]',
+      '  -m  mandelbrot',
+      '  -j  julia',
+      '  -b  burningship',
+      '',
+      'controls:',
+      '  drag/arrows  pan   wheel/+/-  zoom',
+      '  0/r reset   c share   q quit',
+      '  t type   p palette   j julia   e png'
+    ];
+  }
 
   const COMMAND_TOPICS = {
         help: ['usage: help [-a] [command]', 'show command help; use help -a for the other list'],
@@ -2232,18 +2322,7 @@
         ],
         cmatrix: ['usage: cmatrix', 'start the Matrix screensaver; press q or Esc to stop'],
         matrix: ['usage: matrix', 'alias of cmatrix'],
-        mandelbrot: [
-          'usage: mandelbrot',
-          '',
-          'Mandelbrot set explorer.',
-          '',
-          'controls:',
-          '  drag / arrows / WASD   pan',
-          '  wheel / +/-            zoom',
-          '  0 / r                  reset view',
-          '  c / [ share ]          copy share link',
-          '  q / esc / ctrl+c       quit'
-        ],
+        fractal: fractalTopic,
         clear: ['usage: clear', 'clear terminal output'],
         date: ['usage: date', 'display the current date and time'],
         snake: ['usage: snake', 'start Snake; use arrow keys or WASD; q or Esc to quit'],
@@ -2287,10 +2366,12 @@
         reboot: ['usage: reboot', 'reload the page']
       };
 
-  const usageTip = (name) =>
-    COMMAND_TOPICS[name]
-      ? COMMAND_TOPICS[name].map((line) => (line ? msg(line) : ''))
-      : [];
+  const usageTip = (name) => {
+    const topic = COMMAND_TOPICS[name];
+    if (!topic) return [];
+    const lines = typeof topic === 'function' ? topic() : topic;
+    return lines.map((line) => (line ? msg(line) : ''));
+  };
 
   const COMMANDS = {
     help(args) {
@@ -2373,7 +2454,7 @@
         helpLine('about', '', 'a few words'),
         helpLine('links', '[cat]', 'links by category'),
         helpLine('cmatrix', '', 'indigo rain'),
-        helpLine('mandelbrot', '', 'explore a fractal'),
+        helpLine('fractal', maxChars >= 60 ? '[-m|-j|-b]' : '', 'explore a fractal'),
         helpLine('clear', '', 'clear the screen'),
         helpLine('date', '', 'current time'),
         helpLine('help', '[-a] [cmd]', 'command help')
@@ -2464,7 +2545,7 @@
       const nodes = args.map((arg) => {
         const node = lookup(resolvePath(arg));
         if (isBabelNode(node) && node.page > 0) {
-          return { arg, node: babelNodeText(node) };
+          return { arg, node: babelNodeText(node), babelLocation: babelPageLocation(node) };
         }
         return { arg, node };
       });
@@ -2477,12 +2558,17 @@
       if (!lazy) {
         const out = [];
 
-        nodes.forEach(({ arg, node }, i) => {
+        nodes.forEach(({ arg, node, babelLocation }, i) => {
           if (i) out.push('');
 
           if (!node) out.push(msg(`cat: ${arg}: No such file or directory`));
           else if (isDir(node)) out.push(msg(`cat: ${arg}: Is a directory`));
-          else collect(node, out);
+          else {
+            collect(node, out);
+            if (babelLocation) {
+              lastBabelBook = { type: 'read', location: babelLocation };
+            }
+          }
         });
 
         return out;
@@ -2491,7 +2577,7 @@
       return (async () => {
         const out = [];
 
-        for (const [i, { arg, node }] of nodes.entries()) {
+        for (const [i, { arg, node, babelLocation }] of nodes.entries()) {
           if (i) out.push('');
 
           if (!node) {
@@ -2501,9 +2587,17 @@
           } else if (typeof node === 'function') {
             const text = await node();
             if (text === null) out.push(msg(`cat: ${arg}: could not read file`));
-            else collect(text, out);
+            else {
+              collect(text, out);
+              if (babelLocation) {
+                lastBabelBook = { type: 'read', location: babelLocation };
+              }
+            }
           } else {
             collect(node, out);
+            if (babelLocation) {
+              lastBabelBook = { type: 'read', location: babelLocation };
+            }
           }
         }
 
@@ -2524,6 +2618,7 @@
       const node = lookup(target);
 
       const babelPage = isBabelNode(node) && node.page > 0;
+      const babelLocation = babelPage ? babelPageLocation(node) : null;
       if (!node) return [msg(`grep: ${args[1]}: No such file or directory`)];
       if (isDir(node) && !babelPage) return [msg(`grep: ${args[1]}: Is a directory`)];
 
@@ -2535,6 +2630,10 @@
             : node;
 
         if (text === null) return [msg(`grep: ${args[1]}: could not read file`)];
+
+        if (babelLocation) {
+          lastBabelBook = { type: 'read', location: babelLocation };
+        }
 
         const lines = text.replace(/\n$/, '').split('\n');
         const matches = lines
@@ -2713,7 +2812,7 @@
       if (sub === 'search' || sub === 'find') {
         const phrase = rest.join(' ').trim();
         if (!phrase) return usageTip('babel');
-        const normalized = babelNormalizePhrase(phrase).trim();
+        const normalized = babelNormalizePhrase(phrase);
         if (!normalized) {
           return [
             msg('babel: search phrase has no characters in the 29-symbol alphabet'),
@@ -2734,7 +2833,7 @@
           ];
         }
         lastBabelBook = { type: 'search', phrase: page.phrase, location: page.location, path: page.path };
-        return babelSearchRows(page.phrase, page.location, page.text, babelDroppedChars(phrase), page.path);
+        return babelSearchRows(page.phrase, page.location, page.text, babelDroppedChars(phrase), page.path, page);
       }
 
       if (sub === 'coordinates') {
@@ -3008,10 +3107,26 @@
       return [];
     },
 
-    mandelbrot(args) {
-      if (args.length) return usageTip('mandelbrot');
+    fractal(args) {
+      const flags = { m: false, j: false, b: false };
+      let type = 'mandelbrot';
+      const rest = [];
+      for (const arg of args) {
+        if (arg === '-m' || arg === '--mandelbrot') { type = 'mandelbrot'; flags.m = true; }
+        else if (arg === '-j' || arg === '--julia') { type = 'julia'; flags.j = true; }
+        else if (arg === '-b' || arg === '--burningship') { type = 'burningship'; flags.b = true; }
+        else if (arg.startsWith('-') && arg.length > 1) {
+          return [
+            msg(`fractal: unknown flag '${arg}'`),
+            ...usageTip('fractal')
+          ];
+        } else {
+          rest.push(arg);
+        }
+      }
+      if (rest.length) return usageTip('fractal');
       const launch = () => {
-        if (!openMandelbrotExplorer()) return [msg('mandelbrot: could not start explorer')];
+        if (!openFractalExplorer(type)) return [msg('fractal: could not start explorer')];
         return [];
       };
 
@@ -3019,8 +3134,8 @@
         return launch();
       }
 
-      return loadMandelbrotScript().then((loaded) => {
-        if (!loaded) return [msg('mandelbrot: could not load explorer')];
+      return loadFractalScript().then((loaded) => {
+        if (!loaded) return [msg('fractal: could not load explorer')];
         return launch();
       });
     },
@@ -7191,16 +7306,24 @@
     const node = lookup(resolvePath(head || '.'));
     if (!isDir(node)) return token;
 
-    const names = Object.keys(node)
-      .filter((name) => name.startsWith(fragment))
-      .sort(byName);
+    // Use babelEntries for Babel nodes to get proper directory/file listings
+    let entries;
+    if (node[BABEL_NODE] === true) {
+      entries = babelEntries(node);
+    } else {
+      entries = Object.keys(node).map((name) => ({ name, node: node[name], dir: isDir(node[name]) }));
+    }
 
-    if (!names.length) return token;
+    const matches = entries
+      .filter((e) => e.name.startsWith(fragment))
+      .sort((a, b) => byName(a.name, b.name));
 
-    const prefix = commonPrefix(names);
+    if (!matches.length) return token;
 
-    if (names.length === 1) {
-      return head + prefix + (isDir(node[names[0]]) ? '/' : ' ');
+    const prefix = commonPrefix(matches.map((e) => e.name));
+
+    if (matches.length === 1) {
+      return head + prefix + (matches[0].dir ? '/' : ' ');
     }
 
     return head + prefix;
@@ -7252,7 +7375,7 @@
     }
 
     // fullscreen programs exit on the real keys, so send one
-    if (matrixRunning || stillAliveRunning || tetrisRunning || lifeRunning || mandelbrotRunning) {
+    if (matrixRunning || stillAliveRunning || tetrisRunning || lifeRunning || fractalRunning) {
       window.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true, cancelable: true })
       );
@@ -7397,7 +7520,7 @@
 
   screen.addEventListener('pointerdown', (event) => {
     if (event.pointerType !== 'touch' || !event.isPrimary) return;
-    if (snakeRunning || matrixRunning || tetrisRunning || lifeRunning || mandelbrotRunning || saverOn || smashing) return;
+    if (snakeRunning || matrixRunning || tetrisRunning || lifeRunning || fractalRunning || saverOn || smashing) return;
 
     touchId = event.pointerId;
     touchStart = event.clientY;
@@ -7463,7 +7586,7 @@
 
   window.addEventListener('hashchange', () => {
     const command = hashCommand();
-    if (command) execute(command);
+    if (command) execute(command, true);
   });
 
   if (typeof ResizeObserver !== 'undefined') {
