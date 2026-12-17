@@ -584,8 +584,8 @@
       'addresses are unbounded; the tree is too deep to list.',
       '',
       'search pages:',
-      '  babel search <phrase> constructs a page containing the phrase.',
-      '  it is stored at ~/babel/search/<hexagon>/<slug>.txt,',
+      '  babel search &lt;phrase&gt; constructs a page containing the phrase.',
+      '  it is stored at ~/babel/search/&lt;hexagon&gt;/&lt;slug&gt;.txt,',
       '  where the hexagon is derived from the phrase and the slug is',
       '  the phrase with spaces replaced by hyphens.',
       '  read that file (babel read or cat) and it contains the phrase.',
@@ -7687,8 +7687,7 @@
     write(`<span class="p">${promptText()}</span>${esc(initialCommand)}`);
     setTimeout(() => execute(initialCommand, true), 1500);
   } else {
-    // landing screen: the library intro on a fresh load
-    write(`<span class="p">${promptText()}</span>babel intro`, COMMANDS.babel(['intro']));
+    write(`<span class="p">${promptText()}</span>help`, COMMANDS.help());
   }
 
   input.focus();
