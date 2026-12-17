@@ -317,22 +317,28 @@
     };
     return [
       'the library of babel',
+      'an infinite catalogue of every possible page.',
       '',
-      'an infinite library of hexagonal galleries.',
-      'each gallery has 4 walls, 5 shelves, 32 volumes, 410 pages.',
-      'each page is 40 lines x 80 characters.',
+      '∞ possible books · 410 pages per book · 3200 characters per page',
+      'an infinite library of hexagonal galleries: 4 walls, 5 shelves,',
+      '32 volumes, 410 pages per gallery. each page is 40 x 80 characters.',
       '',
       row('babel random', 'open a random page'),
       row('babel read &lt;address&gt;', 'read a page'),
       row('babel search &lt;phrase&gt;', 'find a phrase and write it to a search page'),
+      row('babel catalogue', 'browse curated pages'),
+      row('babel discoveries', 'browse found pages'),
+      row('babel bookmarks', 'list saved pages'),
+      row('babel coordinates', 'show the current page'),
       row('babel ref', 'anatomy and address format'),
-      row('babel share', 'share the last command'),
+      row('babel share', 'share the current page'),
       '',
       'filesystem: cd babel; ls; cd 0; ls w1; cd s1; ls v1; cat p1.txt',
-      '',
       'search pages live under babel/search/ and contain the phrase.',
+      'bookmarks are stored in this browser.',
       '',
-      'try: babel random'
+      'try: babel random',
+      'or: help for shell commands'
     ];
   }
 
@@ -391,9 +397,170 @@
     ];
   }
 
+  function babelFsPath(location) {
+    return `~/babel/${location.hexagon}/w${location.wall}/s${location.shelf}/v${location.volume}/p${location.page}.txt`;
+  }
+
+  const BABEL_CATALOGUE = [
+    {
+      title: 'the complete works of shakespeare',
+      phrase: 'the complete works of shakespeare',
+      note: 'a constructed page; every combination of characters exists somewhere'
+    },
+    {
+      title: 'a description of this website',
+      phrase: 'a description of this website',
+      note: 'a page that points back at the room it is in'
+    },
+    {
+      title: 'the history of humanity',
+      phrase: 'the history of humanity',
+      note: 'a compressed account of everything that happened'
+    },
+    {
+      title: 'a book containing nothing but the letter a',
+      phrase: 'aaaaaaaaaa',
+      note: 'a long, single-voice page'
+    },
+    {
+      title: 'the exact source code of the library',
+      phrase: 'the exact source code of the library',
+      note: 'a self-referential index entry'
+    },
+    {
+      title: 'the book you are currently reading',
+      phrase: 'the book you are currently reading',
+      note: 'the entry for this page'
+    }
+  ];
+
+  const BABEL_DISCOVERIES = [
+    { phrase: 'hello, world.', note: 'a greeting left in the stacks' },
+    { phrase: 'the answer is 42', note: 'a familiar answer in an unexpected place' },
+    { phrase: 'the library is made of words', note: 'a sentence about the library itself' },
+    { phrase: 'consume all books', note: 'a phrase from a different kind of library' }
+  ];
+
+  function babelEntryPage(entry) {
+    const { location, text } = babelSearchPage(entry.phrase);
+    return {
+      entry,
+      phrase: entry.phrase,
+      location,
+      text,
+      path: babelSearchPath(entry.phrase, location)
+    };
+  }
+
+  function babelCatalogueRows(index = null) {
+    if (index !== null) {
+      const entry = BABEL_CATALOGUE[index - 1];
+      if (!entry) return [msg(`babel catalogue: no entry ${index}`)];
+      const page = babelEntryPage(entry);
+      lastBabelBook = { type: 'search', phrase: page.phrase, location: page.location, path: page.path };
+      return [
+        `<span class="a">babel</span>  catalogue ${index} · ${esc(entry.title)}`,
+        msg(entry.note),
+        '',
+        ...page.text.replace(/\n$/, '').split('\n').map(esc),
+        '',
+        msg(`search page: ${page.path}`),
+        msg(`library location: ${babelLocationText(page.location)}`),
+        '',
+        msg('babel share · babel bookmark')
+      ];
+    }
+
+    const rows = [
+      '<span class="a">babel</span>  catalogue',
+      msg('a few constructed pages from the infinite shelves'),
+      ''
+    ];
+    BABEL_CATALOGUE.forEach((entry, i) => {
+      const page = babelEntryPage(entry);
+      rows.push(
+        `${i + 1}. <span class="a">${esc(entry.title)}</span>`,
+        `   ${esc(entry.note)}`,
+        `   phrase: ${esc(entry.phrase)}`,
+        `   address: ${babelLocationText(page.location)}`,
+        ''
+      );
+    });
+    rows.push(msg('open one with: babel catalogue open <n>'));
+    return rows;
+  }
+
+  function babelDiscoveriesRows(index = null) {
+    if (index !== null) {
+      const entry = BABEL_DISCOVERIES[index - 1];
+      if (!entry) return [msg(`babel discoveries: no discovery ${index}`)];
+      const page = babelEntryPage(entry);
+      lastBabelBook = { type: 'search', phrase: page.phrase, location: page.location, path: page.path };
+      return [
+        `<span class="a">babel</span>  discovery ${index} · ${esc(page.phrase)}`,
+        msg(entry.note),
+        '',
+        ...page.text.replace(/\n$/, '').split('\n').map(esc),
+        '',
+        msg(`search page: ${page.path}`),
+        msg(`library location: ${babelLocationText(page.location)}`),
+        '',
+        msg('babel share · babel bookmark')
+      ];
+    }
+
+    const rows = [
+      '<span class="a">babel</span>  discoveries',
+      msg('pages found in the stacks; each is a deterministic search page'),
+      ''
+    ];
+    BABEL_DISCOVERIES.forEach((entry, i) => {
+      const page = babelEntryPage(entry);
+      rows.push(
+        `${i + 1}. <span class="a">${esc(entry.phrase)}</span>`,
+        `   ${esc(entry.note)}`,
+        `   address: ${babelLocationText(page.location)}`,
+        ''
+      );
+    });
+    rows.push(msg('open one with: babel discoveries open <n>'));
+    return rows;
+  }
+
+  function babelCoordinatesRows() {
+    const target = lastBabelBook;
+    if (!target) {
+      return [
+        '<span class="a">babel</span>  coordinates',
+        msg('no current location — try babel random or babel read <address>'),
+        '',
+        msg('babel coordinates shows the last babel page you opened')
+      ];
+    }
+
+    if (target.type === 'search') {
+      return [
+        '<span class="a">babel</span>  coordinates',
+        msg(`search page: ${target.path}`),
+        msg(`library location: ${babelLocationText(target.location)}`),
+        msg(`phrase: ${target.phrase}`),
+        '',
+        msg('try: babel read ... · babel bookmark · babel catalogue')
+      ];
+    }
+
+    return [
+      '<span class="a">babel</span>  coordinates',
+      msg(`library location: ${babelLocationText(target.location)}`),
+      msg(`file: ${babelFsPath(target.location)}`),
+      '',
+      msg('try: babel read ... · babel bookmark · babel catalogue')
+    ];
+  }
+
   function babelRefRows() {
     return [
-      '<span class="dim">the library of babel — reference</span>',
+      '<span class="dim">library of babel — reference</span>',
       '',
       'a gallery is a base-36 name (0-9, a-z).',
       'the name can be any length; the root ~/babel lists one gallery per digit.',
@@ -424,16 +591,31 @@
       '  read that file (babel read or cat) and it contains the phrase.',
       '  the same phrase always gives the same file and page.',
       '',
+      'catalogue / discoveries / bookmarks:',
+      '  babel catalogue [open &lt;n&gt;]        curated pages',
+      '  babel discoveries [open &lt;n&gt;]      found pages',
+      '  babel bookmark [add &lt;name&gt;|open &lt;n&gt;|delete &lt;n&gt;]',
+      '  babel bookmarks [clear]           local saved pages',
+      '  babel coordinates                 last babel page',
+      '',
+      'share links:',
+      '  #babel/&lt;address&gt;                  open a coordinate',
+      '  #babel/search/&lt;hex&gt;/&lt;slug&gt;.txt    open a search page',
+      '',
       'borges counts 25 symbols (22 letters); this site uses the',
       '29-symbol english alphabet (26 letters + space + comma + period).'
     ];
   }
 
-  function babelShare(command) {
-    const url = shareUrl(command);
+  function babelShare(target) {
+    const hash =
+      target.type === 'search'
+        ? `babel/search/${target.location.hexagon}/${babelSearchSlug(target.phrase)}.txt`
+        : `babel/${babelLocationText(target.location)}`;
+    const url = shareWithHash(hash);
     const rows = [
       `<span class="dim">share</span>  ${link(url, esc(url))}`,
-      msg('open or send it — the babel command runs on load')
+      msg('open or send it — the babel page opens on load')
     ];
     copyText(url).then((copied) => {
       write(msg(copied ? 'copied to clipboard' : 'could not copy — link is above'));
@@ -442,6 +624,126 @@
   }
 
   let lastBabelBook = null;
+
+  const BABEL_BOOKMARKS_KEY = 'zerozero.babelBookmarks';
+  let babelBookmarks = (() => {
+    try {
+      const raw = localStorage.getItem(BABEL_BOOKMARKS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  })();
+
+  function saveBabelBookmarks() {
+    try {
+      localStorage.setItem(BABEL_BOOKMARKS_KEY, JSON.stringify(babelBookmarks));
+    } catch {
+      // storage may be unavailable; bookmarks still work for this session
+    }
+  }
+
+  function babelBookmarkOpenCommand(bookmark) {
+    return bookmark.kind === 'search'
+      ? `babel read ${bookmark.path}`
+      : `babel read ${babelLocationText(bookmark.location)}`;
+  }
+
+  function babelBookmarkSave(name) {
+    const target = lastBabelBook;
+    if (!target) {
+      return [msg('babel bookmark: nothing open — try babel random or babel read <address>')];
+    }
+
+    const record = {
+      name: name || `bookmark ${babelBookmarks.length + 1}`,
+      kind: target.type,
+      createdAt: Date.now()
+    };
+    if (target.type === 'search') {
+      record.phrase = target.phrase;
+      record.location = target.location;
+      record.path = target.path;
+    } else {
+      record.location = target.location;
+    }
+
+    babelBookmarks.push(record);
+    if (babelBookmarks.length > 100) babelBookmarks.shift();
+    saveBabelBookmarks();
+
+    return [
+      '<span class="a">babel</span>  bookmark',
+      msg(`saved ${esc(record.name)}`),
+      msg(babelBookmarkOpenCommand(record)),
+      '',
+      msg('bookmarks are stored in this browser')
+    ];
+  }
+
+  function babelBookmarksRows() {
+    if (!babelBookmarks.length) {
+      return [
+        '<span class="a">babel</span>  bookmarks',
+        msg('no bookmarks yet — open a page, then babel bookmark'),
+        '',
+        msg('bookmarks are stored in this browser')
+      ];
+    }
+
+    const rows = ['<span class="a">babel</span>  bookmarks', ''];
+    babelBookmarks.forEach((bookmark, i) => {
+      rows.push(
+        `${i + 1}. <span class="a">${esc(bookmark.name)}</span> · ${esc(bookmark.kind)}`,
+        `   ${esc(babelBookmarkOpenCommand(bookmark))}`,
+        ''
+      );
+    });
+    rows.push(
+      msg('open: babel bookmark open <n> · delete: babel bookmark delete <n> · clear: babel bookmarks clear')
+    );
+    return rows;
+  }
+
+  function babelBookmarkOpen(index) {
+    const bookmark = babelBookmarks[index - 1];
+    if (!bookmark) return [msg(`babel bookmark: no bookmark ${index}`)];
+
+    if (bookmark.kind === 'search') {
+      const text = babelOverlay(babelPageText(bookmark.location), bookmark.phrase);
+      lastBabelBook = {
+        type: 'search',
+        phrase: bookmark.phrase,
+        location: bookmark.location,
+        path: bookmark.path
+      };
+      return babelSearchReadRows(bookmark.phrase, bookmark.location, text, bookmark.path);
+    }
+
+    const text = babelPageText(bookmark.location);
+    lastBabelBook = { type: 'read', location: bookmark.location };
+    return babelReadRows(
+      bookmark.location,
+      text,
+      `${babelPageTitle(bookmark.location)} · page ${bookmark.location.page} of ${BABEL_PAGES}`
+    );
+  }
+
+  function babelBookmarkDelete(index) {
+    const bookmark = babelBookmarks[index - 1];
+    if (!bookmark) return [msg(`babel bookmark: no bookmark ${index}`)];
+    babelBookmarks.splice(index - 1, 1);
+    saveBabelBookmarks();
+    return ['<span class="a">babel</span>  bookmark', msg(`deleted ${esc(bookmark.name)}`)];
+  }
+
+  function babelBookmarksClear() {
+    if (!babelBookmarks.length) return [msg('no bookmarks to clear')];
+    babelBookmarks = [];
+    saveBabelBookmarks();
+    return ['<span class="a">babel</span>  bookmarks', msg('bookmarks cleared')];
+  }
 
   const BABEL_NODE = Symbol('babelNode');
   const BABEL_INDEX = Symbol('babelIndex');
@@ -657,12 +959,17 @@
     '  ls\n' +
     '  cat p1.txt\n' +
     '\n' +
-    '  babel                       introduce the library\n' +
+    '  babel                       introduce the library (landing)\n' +
     '  babel random                open a random page\n' +
     '  babel read <address>        read a page\n' +
     '  babel search <phrase>       find a phrase and write it to a search page\n' +
+    '  babel coordinates           show the last babel page\n' +
+    '  babel catalogue [open <n>]  browse curated pages\n' +
+    '  babel discoveries [open <n>] browse found pages\n' +
+    '  babel bookmark [add <name>|open <n>|delete <n>]\n' +
+    '  babel bookmarks [clear]     list saved pages (local)\n' +
     '  babel ref                   anatomy and address format\n' +
-    '  babel share                 share the last command\n' +
+    '  babel share                 share the current page\n' +
     '\n' +
     'the same address always gives the same page.\n' +
     'addresses are unbounded; tree shows one level and find stops\n' +
@@ -683,7 +990,18 @@
     '\n' +
     'the same phrase always gives the same hexagon, slug, and page.\n' +
     'the underlying library page is <hexagon>-w<wall>-s<shelf>-v<volume>:<page>,\n' +
-    'but the search file is the constructed page that contains the phrase.\n';
+    'but the search file is the constructed page that contains the phrase.\n' +
+    '\n' +
+    'catalogue / discoveries / bookmarks:\n' +
+    '  babel catalogue [open <n>]         curated pages\n' +
+    '  babel discoveries [open <n>]       found pages\n' +
+    '  babel bookmark [add <name>|open <n>|delete <n>]\n' +
+    '  babel bookmarks [clear]            local saved pages\n' +
+    '  babel coordinates                  last babel page\n' +
+    '\n' +
+    'share links:\n' +
+    '  #babel/<address>                   open a coordinate\n' +
+    '  #babel/search/<hex>/<slug>.txt     open a search page\n';
 
 // filesystem
   const FS = {
@@ -1152,6 +1470,22 @@
 
     // Shared Mandelbrot views keep their data in the hash too.
     if (decoded.startsWith('mandelbrot=')) return 'mandelbrot';
+
+    // Share links of the form #babel/<address> or #babel/search/<hex>/<slug>.txt
+    if (decoded.startsWith('babel/')) {
+      const rest = decoded.slice(6);
+
+      if (rest.startsWith('search/')) return `babel read ~/babel/${rest}`;
+
+      const dot = /^([0-9a-z]+)\.([1-4])\.([1-5])\.([1-9][0-9]?)\.([1-9][0-9]?)$/.exec(rest);
+      if (dot) return `babel read ${dot[1]}-w${dot[2]}-s${dot[3]}-v${dot[4]}:${dot[5]}`;
+
+      const dotShort = /^([0-9a-z]+)\.([1-4])\.([1-5])\.([1-9][0-9]?)$/.exec(rest);
+      if (dotShort) return `babel read ${dotShort[1]}-w${dotShort[2]}-s${dotShort[3]}-v${dotShort[4]}:1`;
+
+      return `babel read ${rest}`;
+    }
+
     return decoded;
   }
 
@@ -1674,6 +2008,33 @@
     yesTimer = setInterval(() => write(payload, payload, payload, payload), 16);
   }
 
+  const BABEL_HELP = [
+  'usage: babel [cmd]',
+  '       babel random',
+  '       babel read <address>',
+  '       babel search <phrase>',
+  '       babel coordinates',
+  '       babel catalogue [open <n>]',
+  '       babel discoveries [open <n>]',
+  '       babel bookmark [add <name>|open <n>|delete <n>]',
+  '       babel bookmarks [clear]',
+  '       babel ref',
+  '       babel share [read <address>|search <phrase>|random]',
+  '',
+  'an infinite library of hexagonal galleries.',
+  'a gallery has 4 walls, 5 shelves, 32 volumes, 410 pages.',
+  'each page is 40 lines x 80 characters.',
+  '',
+  'address: <hexagon>-w<wall>-s<shelf>-v<volume>:<page>',
+  'the hexagon is a base-36 name; the same address gives the same page.',
+  'search builds a page containing the phrase at ~/babel/search/<hex>/<slug>.txt.',
+  'read that file and the phrase is in it; the underlying address is <hex>-w...:<p>.',
+  'catalogue and discoveries are curated search pages; bookmarks are local.',
+  'babel share links use #babel/<address> or #babel/search/<hex>/<slug>.txt.',
+  '',
+  'filesystem: cd babel; ls; cd 0; ls w1; cd s1; ls v1; cat p1.txt'
+];
+
   const COMMANDS = {
     help(args) {
       const topics = {
@@ -1685,25 +2046,7 @@
         grep: ['usage: grep <pattern> <file>', 'search a file using a regular expression'],
         find: ['usage: find [-a] [-name pattern] [dir] [pattern]', '-a includes hidden files; patterns support globs'],
         tree: ['usage: tree [dir]', 'display a directory tree'],
-        babel: [
-          'usage: babel [cmd]',
-          '       babel random',
-          '       babel read <address>',
-          '       babel search <phrase>',
-          '       babel ref',
-          '       babel share [read <address>|search <phrase>|random]',
-          '',
-          'an infinite library of hexagonal galleries.',
-          'a gallery has 4 walls, 5 shelves, 32 volumes, 410 pages.',
-          'each page is 40 lines x 80 characters.',
-          '',
-          'address: <hexagon>-w<wall>-s<shelf>-v<volume>:<page>',
-          'the hexagon is a base-36 name; the same address gives the same page.',
-          'search builds a page containing the phrase at ~/babel/search/<hex>/<slug>.txt.',
-          'read that file and the phrase is in it; the underlying address is <hex>-w...:<p>.',
-          '',
-          'filesystem: cd babel; ls; cd 0; ls w1; cd s1; ls v1; cat p1.txt'
-        ],
+        babel: BABEL_HELP,
         fastfetch: ['usage: fastfetch', 'display system information'],
         share: ['usage: share [command]', 'create a link that runs a command when opened; defaults to the previous command'],
         about: ['usage: about', 'display information about this site'],
@@ -2186,6 +2529,69 @@
         return babelSearchRows(normalized, location, text, babelDroppedChars(phrase), path);
       }
 
+      if (sub === 'coordinates') {
+        return babelCoordinatesRows();
+      }
+
+      if (sub === 'catalogue' || sub === 'catalog') {
+        const action = (rest[0] || '').toLowerCase();
+        if (action === 'open') {
+          const index = Number(rest[1]);
+          if (!Number.isInteger(index) || index < 1) {
+            return [msg('usage: babel catalogue [open <n>]')];
+          }
+          return babelCatalogueRows(index);
+        }
+        return babelCatalogueRows();
+      }
+
+      if (sub === 'discoveries' || sub === 'discovery') {
+        const action = (rest[0] || '').toLowerCase();
+        if (action === 'open') {
+          const index = Number(rest[1]);
+          if (!Number.isInteger(index) || index < 1) {
+            return [msg('usage: babel discoveries [open <n>]')];
+          }
+          return babelDiscoveriesRows(index);
+        }
+        return babelDiscoveriesRows();
+      }
+
+      if (sub === 'bookmark' || sub === 'bookmarks') {
+        const action = (rest[0] || '').toLowerCase();
+
+        if (sub === 'bookmarks') {
+          if (action === 'clear') return babelBookmarksClear();
+          return babelBookmarksRows();
+        }
+
+        if (action === 'open') {
+          const index = Number(rest[1]);
+          if (!Number.isInteger(index) || index < 1) {
+            return [msg('usage: babel bookmark open <n>')];
+          }
+          return babelBookmarkOpen(index);
+        }
+
+        if (action === 'delete') {
+          const index = Number(rest[1]);
+          if (!Number.isInteger(index) || index < 1) {
+            return [msg('usage: babel bookmark delete <n>')];
+          }
+          return babelBookmarkDelete(index);
+        }
+
+        if (action === 'clear') return babelBookmarksClear();
+
+        if (action === 'add') {
+          const name = rest.slice(1).join(' ').trim();
+          return babelBookmarkSave(name || null);
+        }
+
+        const name = rest.join(' ').trim();
+        return babelBookmarkSave(name || null);
+      }
+
       if (sub === 'share') {
         let target = null;
         if (!rest[0]) {
@@ -2217,22 +2623,10 @@
         }
 
         if (!target) return [msg('babel share: nothing to share yet')];
-        const command =
-          target.type === 'search'
-            ? `babel read ${quoteArg(target.path)}`
-            : `babel read ${babelLocationText(target.location)}`;
-        return babelShare(command);
+        return babelShare(target);
       }
 
-      return [
-        '<span class="dim">babel</span>',
-        'usage: babel [cmd]',
-        '       babel random',
-        '       babel read <address>',
-        '       babel search <phrase>',
-        '       babel ref',
-        '       babel share [read <address>|search <phrase>|random]'
-      ];
+      return BABEL_HELP.map((line) => (line ? msg(line) : ''));
     },
 
     fastfetch() {
@@ -7293,7 +7687,8 @@
     write(`<span class="p">${promptText()}</span>${esc(initialCommand)}`);
     setTimeout(() => execute(initialCommand, true), 1500);
   } else {
-    write(`<span class="p">${promptText()}</span>help`, COMMANDS.help());
+    // landing screen: the library intro on a fresh load
+    write(`<span class="p">${promptText()}</span>babel intro`, COMMANDS.babel(['intro']));
   }
 
   input.focus();
