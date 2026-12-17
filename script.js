@@ -7242,22 +7242,27 @@
   let wakeX = 0;
   let wakeY = 0;
 
-  // mouse shake: aggressive back-and-forth movement rattles the terminal
+  // mouse shake: rapid back-and-forth wiggling rattles the terminal.
+  // plain fast movement in one direction doesn't count; we need repeated
+  // direction reversals within a short window.
   let shake = 0;
   let shakeRaf = 0;
   let lastMx = 0;
   let lastMy = 0;
   let lastMt = 0;
+  let lastVx = 0;
+  let lastVy = 0;
+  let reversalWindow = []; // timestamps of recent direction reversals
 
   function pokeIdle() {
     idleSince = performance.now();
   }
 
   function shakeLoop() {
-    shake *= 0.88;
-    if (shake > 0.02) {
-      const rx = (Math.random() - 0.5) * shake * 10;
-      const ry = (Math.random() - 0.5) * shake * 10;
+    shake *= 0.92;
+    if (shake > 0.03) {
+      const rx = (Math.random() - 0.5) * shake * 12;
+      const ry = (Math.random() - 0.5) * shake * 12;
       const term = document.querySelector('.terminal');
       if (term) term.style.transform = `translate(${rx}px,${ry}px)`;
       shakeRaf = requestAnimationFrame(shakeLoop);
@@ -7535,16 +7540,37 @@
     mouseX = event.clientX;
     mouseY = event.clientY;
 
-    // aggressive mouse shaking rattles the whole terminal
+    // aggressive mouse shaking rattles the whole terminal.
+    // we look for rapid back-and-forth direction reversals (oscillation),
+    // not just fast movement in a single direction.
     const now = performance.now();
     const dt = Math.max(1, now - lastMt);
-    const speed = Math.hypot(mouseX - lastMx, mouseY - lastMy) / dt; // px/ms
+    const vx = (mouseX - lastMx) / dt;
+    const vy = (mouseY - lastMy) / dt;
     lastMx = mouseX;
     lastMy = mouseY;
     lastMt = now;
-    if (lastMt && !saverOn && speed > 0.4) {
-      shake = Math.min(1, shake + 0.1);
-      if (!shakeRaf) shakeRaf = requestAnimationFrame(shakeLoop);
+
+    if (lastMt > 0 && !saverOn) {
+      const speed = Math.hypot(vx, vy);
+      // only count reversals when moving briskly, then require the
+      // direction to have flipped since the last sample
+      const flipped =
+        speed > 0.6 &&
+        ((lastVx > 0 && vx < -0.15) || (lastVx < 0 && vx > 0.15) ||
+         (lastVy > 0 && vy < -0.15) || (lastVy < 0 && vy > 0.15));
+      if (flipped) {
+        const reversalNow = now;
+        reversalWindow = reversalWindow.filter((t) => reversalNow - t < 200);
+        reversalWindow.push(reversalNow);
+        if (reversalWindow.length >= 7) {
+          shake = Math.min(1, shake + 0.15);
+          reversalWindow = reversalWindow.slice(-2);
+          if (!shakeRaf) shakeRaf = requestAnimationFrame(shakeLoop);
+        }
+      }
+      lastVx = vx;
+      lastVy = vy;
     }
 
     if (saverOn) {
