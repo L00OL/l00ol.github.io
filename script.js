@@ -180,6 +180,67 @@
     };
   }
 
+  function babelSearchSlug(phrase) {
+    return phrase.toLowerCase().replace(/ /g, '-');
+  }
+
+  function babelSearchUnslug(slug) {
+    if (!slug) return null;
+    const phrase = slug.replace(/-/g, ' ');
+    if (phrase !== phrase.toLowerCase()) return null;
+    if (babelNormalizePhrase(phrase) !== phrase) return null;
+    return phrase;
+  }
+
+  function babelSearchPath(phrase, location) {
+    return `~/babel/search/${location.hexagon}/${babelSearchSlug(phrase)}.txt`;
+  }
+
+  function babelParseSearchPath(raw) {
+    if (raw === undefined || raw === null) return null;
+    let text = String(raw).trim();
+    if (!text) return null;
+    if (text === '~') text = HOME;
+    else if (text.startsWith('~/')) text = HOME + text.slice(1);
+    else if (!text.startsWith('/')) text = resolvePath(text);
+
+    const prefix = `${HOME}/babel/search/`;
+    if (!text.startsWith(prefix)) return null;
+
+    const segments = text.slice(prefix.length).split('/');
+    if (segments.length !== 2) return null;
+
+    const hex = segments[0].toLowerCase();
+    if (!/^[0-9a-z]+$/.test(hex)) return null;
+
+    const match = /^(.*)\.txt$/.exec(segments[1]);
+    if (!match) return null;
+
+    const phrase = babelSearchUnslug(match[1]);
+    if (phrase === null) return null;
+
+    const location = babelSearchLocation(phrase);
+    if (location.hexagon !== hex) return null;
+
+    return { phrase, location, path: text };
+  }
+
+  function babelSearchNode(phrase, location) {
+    return {
+      [BABEL_NODE]: true,
+      hexagon: location.hexagon,
+      wall: location.wall,
+      shelf: location.shelf,
+      volume: location.volume,
+      page: location.page,
+      phrase
+    };
+  }
+
+  function babelSearchIndexNode() {
+    return { [BABEL_NODE]: true, hexagon: 'search', wall: 0, shelf: 0, volume: 0, page: 0 };
+  }
+
   function babelRandomLocation() {
     const random = babelRandom((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0);
     return {
@@ -263,11 +324,13 @@
       '',
       row('babel random', 'open a random page'),
       row('babel read &lt;address&gt;', 'read a page'),
-      row('babel search &lt;phrase&gt;', 'find a page containing a phrase'),
+      row('babel search &lt;phrase&gt;', 'find a phrase and write it to a search page'),
       row('babel ref', 'anatomy and address format'),
       row('babel share', 'share the last command'),
       '',
       'filesystem: cd babel; ls; cd 0; ls w1; cd s1; ls v1; cat p1.txt',
+      '',
+      'search pages live under babel/search/ and contain the phrase.',
       '',
       'try: babel random'
     ];
@@ -285,7 +348,7 @@
     ];
   }
 
-  function babelSearchRows(phrase, location, text, dropped) {
+  function babelSearchRows(phrase, location, text, dropped, path) {
     const lines = text.replace(/\n$/, '').split('\n');
     const position = babelSearchPosition(phrase);
     return [
@@ -294,7 +357,9 @@
       ...(dropped.length
         ? [msg(`normalized to the ${BABEL_ALPHABET.length}-symbol alphabet; dropped: ${dropped.map((char) => `"${char}"`).join(', ')}`)]
         : []),
-      msg(`${babelPageTitle(location)} · ${babelLocationText(location)}`),
+      msg(`search page: ${path}`),
+      msg(`library location: ${babelLocationText(location)}`),
+      msg(`${babelPageTitle(location)} · page ${location.page} of ${BABEL_PAGES}`),
       msg(`phrase starts at line ${position.line}, index ${position.index}`),
       '',
       msg(`match — line ${position.line}, index ${position.index}`),
@@ -302,10 +367,27 @@
       '',
       ...lines.map(esc),
       '',
-      msg('the phrase is placed at a deterministic address; the rest of the page is library text'),
+      msg('the phrase is overlaid on a deterministic library page'),
+      msg('the search page is a file, so babel read/cat on it shows the phrase'),
       msg('same phrase gives the same page; the library is infinite, so search computes an address instead of scanning every book'),
       '',
-      msg(`${babelLocationText(location)} · babel share search ${quoteArg(phrase)} — copy a link to this page`)
+      msg(`babel share read ${quoteArg(path)} — copy a link to this page`)
+    ];
+  }
+
+  function babelSearchReadRows(phrase, location, text, path) {
+    const lines = text.replace(/\n$/, '').split('\n');
+    return [
+      `<span class="a">babel</span>  read ${esc(path)}`,
+      msg(`search page · phrase: ${phrase}`),
+      msg(`${babelPageTitle(location)} · ${babelLocationText(location)}`),
+      '',
+      ...lines.map(esc),
+      '',
+      msg('the phrase is overlaid on a deterministic library page'),
+      msg(`same phrase gives the same page; babel search ${quoteArg(phrase)} rebuilds it`),
+      '',
+      msg(`babel share read ${quoteArg(path)} — copy a link to this page`)
     ];
   }
 
@@ -333,6 +415,14 @@
       '',
       'the same address always gives the same page.',
       'addresses are unbounded; the tree is too deep to list.',
+      '',
+      'search pages:',
+      '  babel search <phrase> constructs a page containing the phrase.',
+      '  it is stored at ~/babel/search/<hexagon>/<slug>.txt,',
+      '  where the hexagon is derived from the phrase and the slug is',
+      '  the phrase with spaces replaced by hyphens.',
+      '  read that file (babel read or cat) and it contains the phrase.',
+      '  the same phrase always gives the same file and page.',
       '',
       'borges counts 25 symbols (22 letters); this site uses the',
       '29-symbol english alphabet (26 letters + space + comma + period).'
@@ -393,15 +483,22 @@
 
   function babelNodeText(node) {
     const location = babelPageLocation(node);
-    return location ? babelPageText(location) : null;
+    if (!location) return null;
+    if (node.phrase) return babelOverlay(babelPageText(location), node.phrase);
+    return babelPageText(location);
   }
 
   function babelEntries(node) {
+    if (node.hexagon === 'search') {
+      return [{ name: 'README.md', node: BABEL_SEARCH_README, dir: false }];
+    }
+
     if (isBabelIndex(node)) {
       const entries = [{ name: 'README.md', node: BABEL_README, dir: false }];
       for (const digit of BABEL_HEX) {
         entries.push({ name: digit, node: babelNode(digit), dir: true });
       }
+      entries.push({ name: 'search', node: babelSearchIndexNode(), dir: true });
       return entries;
     }
 
@@ -463,6 +560,26 @@
 
     if (segments[0] === 'README.md') {
       return segments.length === 1 ? BABEL_README : null;
+    }
+
+    if (segments[0] === 'search') {
+      if (segments.length === 1) return babelSearchIndexNode();
+      if (segments.length === 2 && segments[1] === 'README.md') return BABEL_SEARCH_README;
+      if (segments.length !== 3) return null;
+
+      const hex = segments[1].toLowerCase();
+      if (!/^[0-9a-z]+$/.test(hex)) return null;
+
+      const match = /^(.*)\.txt$/.exec(segments[2]);
+      if (!match) return null;
+
+      const phrase = babelSearchUnslug(match[1]);
+      if (phrase === null) return null;
+
+      const location = babelSearchLocation(phrase);
+      if (location.hexagon !== hex) return null;
+
+      return babelSearchNode(phrase, location);
     }
 
     const hexagon = segments[0].toLowerCase();
@@ -543,7 +660,7 @@
     '  babel                       introduce the library\n' +
     '  babel random                open a random page\n' +
     '  babel read <address>        read a page\n' +
-    '  babel search <phrase>       find a page containing a phrase\n' +
+    '  babel search <phrase>       find a phrase and write it to a search page\n' +
     '  babel ref                   anatomy and address format\n' +
     '  babel share                 share the last command\n' +
     '\n' +
@@ -553,7 +670,20 @@
     '\n' +
     'borges counts 25 symbols (22 letters); this site uses the\n' +
     '29-symbol english alphabet (26 letters + space + comma + period),\n' +
-    'like the original online library, so ordinary english searches work.\n';
+    'like the original online library, so ordinary english searches work.\n' +
+    '\n' +
+    'search pages:\n' +
+    '  babel search <phrase> builds a deterministic page containing the phrase.\n' +
+    '  the page is a file at:\n' +
+    '    ~/babel/search/<hexagon>/<slug>.txt\n' +
+    '  the hexagon is derived from the phrase; the slug is the phrase with\n' +
+    '  spaces replaced by hyphens. read that file and it contains the phrase:\n' +
+    '    babel read ~/babel/search/<hexagon>/<slug>.txt\n' +
+    '    cat ~/babel/search/<hexagon>/<slug>.txt\n' +
+    '\n' +
+    'the same phrase always gives the same hexagon, slug, and page.\n' +
+    'the underlying library page is <hexagon>-w<wall>-s<shelf>-v<volume>:<page>,\n' +
+    'but the search file is the constructed page that contains the phrase.\n';
 
 // filesystem
   const FS = {
@@ -1569,7 +1699,8 @@
           '',
           'address: <hexagon>-w<wall>-s<shelf>-v<volume>:<page>',
           'the hexagon is a base-36 name; the same address gives the same page.',
-          'search computes an address where the phrase is guaranteed.',
+          'search builds a page containing the phrase at ~/babel/search/<hex>/<slug>.txt.',
+          'read that file and the phrase is in it; the underlying address is <hex>-w...:<p>.',
           '',
           'filesystem: cd babel; ls; cd 0; ls w1; cd s1; ls v1; cat p1.txt'
         ],
@@ -1695,7 +1826,7 @@
         helpLine('cat', '<file>', 'print a file'),
         helpLine('grep', '<pat> <file>', 'search text'),
         helpLine('find', '<pat>', 'find files by name'),
-        helpLine('babel', '[cmd]', 'the library of babel'),
+        helpLine('babel', '[cmd]', 'library of babel'),
         helpLine('tree', '[dir]', 'show the file tree')
       ];
 
@@ -2002,9 +2133,24 @@
 
       if (sub === 'read' || sub === 'cat' || sub === 'open') {
         if (!rest[0]) return [msg('usage: babel read <address>')];
+        const search = babelParseSearchPath(rest[0]);
+        if (search) {
+          const text = babelOverlay(babelPageText(search.location), search.phrase);
+          lastBabelBook = {
+            type: 'search',
+            phrase: search.phrase,
+            location: search.location,
+            path: search.path
+          };
+          return babelSearchReadRows(search.phrase, search.location, text, search.path);
+        }
         const location = babelParseLocation(rest[0]);
         if (!location) {
-          return [msg(`babel: invalid address '${rest[0]}' (use <hexagon>-w<wall>-s<shelf>-v<volume>:<page>)`)];
+          return [
+            msg(
+              `babel: invalid address '${rest[0]}' (use <hexagon>-w<wall>-s<shelf>-v<volume>:<page> or ~/babel/search/<hexagon>/<slug>.txt)`
+            )
+          ];
         }
         const text = babelPageText(location);
         lastBabelBook = { type: 'read', location };
@@ -2035,17 +2181,26 @@
           ];
         }
         const { location, text } = babelSearchPage(normalized);
-        lastBabelBook = { type: 'search', phrase: normalized };
-        return babelSearchRows(normalized, location, text, babelDroppedChars(phrase));
+        const path = babelSearchPath(normalized, location);
+        lastBabelBook = { type: 'search', phrase: normalized, location, path };
+        return babelSearchRows(normalized, location, text, babelDroppedChars(phrase), path);
       }
 
       if (sub === 'share') {
         let target = null;
-        if (!rest[0]) target = lastBabelBook;
-        else if (rest[0] === 'read' || rest[0] === 'cat' || rest[0] === 'open') {
-          const location = rest[1] && babelParseLocation(rest[1]);
-          if (!location) return [msg('usage: babel share read <address>')];
-          target = { type: 'read', location };
+        if (!rest[0]) {
+          target = lastBabelBook;
+        } else if (rest[0] === 'read' || rest[0] === 'cat' || rest[0] === 'open') {
+          const raw = rest[1];
+          const search = raw ? babelParseSearchPath(raw) : null;
+          const location = !search && raw ? babelParseLocation(raw) : null;
+          if (search) {
+            target = { type: 'search', phrase: search.phrase, location: search.location, path: search.path };
+          } else if (location) {
+            target = { type: 'read', location };
+          } else {
+            return [msg('usage: babel share read <address>')];
+          }
         } else if (rest[0] === 'search' || rest[0] === 'find') {
           const phrase = rest.slice(1).join(' ').trim();
           if (!phrase) return [msg('usage: babel share search <phrase>')];
@@ -2053,7 +2208,8 @@
           if (!normalized) {
             return [msg('babel: search phrase has no characters in the 29-symbol alphabet')];
           }
-          target = { type: 'search', phrase: normalized };
+          const location = babelSearchLocation(normalized);
+          target = { type: 'search', phrase: normalized, location, path: babelSearchPath(normalized, location) };
         } else if (rest[0] === 'random') {
           target = { type: 'read', location: babelRandomLocation() };
         } else {
@@ -2063,7 +2219,7 @@
         if (!target) return [msg('babel share: nothing to share yet')];
         const command =
           target.type === 'search'
-            ? `babel search ${quoteArg(target.phrase)}`
+            ? `babel read ${quoteArg(target.path)}`
             : `babel read ${babelLocationText(target.location)}`;
         return babelShare(command);
       }
