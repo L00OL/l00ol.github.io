@@ -7242,8 +7242,30 @@
   let wakeX = 0;
   let wakeY = 0;
 
+  // mouse shake: aggressive back-and-forth movement rattles the terminal
+  let shake = 0;
+  let shakeRaf = 0;
+  let lastMx = 0;
+  let lastMy = 0;
+  let lastMt = 0;
+
   function pokeIdle() {
     idleSince = performance.now();
+  }
+
+  function shakeLoop() {
+    shake *= 0.88;
+    if (shake > 0.02) {
+      const rx = (Math.random() - 0.5) * shake * 10;
+      const ry = (Math.random() - 0.5) * shake * 10;
+      const term = document.querySelector('.terminal');
+      if (term) term.style.transform = `translate(${rx}px,${ry}px)`;
+      shakeRaf = requestAnimationFrame(shakeLoop);
+    } else {
+      const term = document.querySelector('.terminal');
+      if (term) term.style.transform = '';
+      shakeRaf = 0;
+    }
   }
 
   function cycleSaverColor(logo) {
@@ -7512,6 +7534,19 @@
   window.addEventListener('mousemove', (event) => {
     mouseX = event.clientX;
     mouseY = event.clientY;
+
+    // aggressive mouse shaking rattles the whole terminal
+    const now = performance.now();
+    const dt = Math.max(1, now - lastMt);
+    const speed = Math.hypot(mouseX - lastMx, mouseY - lastMy) / dt; // px/ms
+    lastMx = mouseX;
+    lastMy = mouseY;
+    lastMt = now;
+    if (lastMt && !saverOn && speed > 0.4) {
+      shake = Math.min(1, shake + 0.1);
+      if (!shakeRaf) shakeRaf = requestAnimationFrame(shakeLoop);
+    }
+
     if (saverOn) {
       // first tracked position only sets the wake baseline
       if (!mouseSeen) {
