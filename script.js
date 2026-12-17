@@ -3669,6 +3669,347 @@
 
 // cmatrix
 
+  // Shared fullscreen-app chrome: HUD, [shortcuts] panel, toast, and the
+  // responsive footer buttons. Matches the fractal explorer's overlay.
+  const APP_MOBILE_QUERY = '(pointer: coarse), (max-width: 700px)';
+  const appIsMobile = () =>
+    !!(window.matchMedia && window.matchMedia(APP_MOBILE_QUERY).matches);
+
+  function createAppChrome(options = {}) {
+    const terminal = options.terminal || document.querySelector('.terminal');
+    const canvas = document.createElement('canvas');
+    canvas.className = options.className || 'app-chrome-screen';
+    canvas.setAttribute('aria-hidden', 'true');
+    terminal.appendChild(canvas);
+
+    const ctx = canvas.getContext('2d');
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let fontSize = 14;
+    let fontFamily = 'monospace';
+    let coarse = appIsMobile();
+    let shortcutsOpen = false;
+    let mobileMoreOpen = false;
+    let shortcutsButton = null;
+    let footerHits = [];
+    let shareArmed = false;
+    let toastText = '';
+    let toastTimer = 0;
+    let lastSignature = '';
+    let destroyed = false;
+
+    function refreshStyle() {
+      const style = getComputedStyle(terminal);
+      fontSize = parseFloat(style.fontSize) || 14;
+      fontFamily = style.fontFamily || 'monospace';
+    }
+
+    function syncSize() {
+      refreshStyle();
+      const nextW = Math.max(1, terminal.clientWidth);
+      const nextH = Math.max(1, terminal.clientHeight - 34);
+      const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (nextW === width && nextH === height && nextDpr === dpr && canvas.width) return false;
+      width = nextW;
+      height = nextH;
+      dpr = nextDpr;
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      canvas.width = Math.max(1, Math.round(width * dpr));
+      canvas.height = Math.max(1, Math.round(height * dpr));
+      return true;
+    }
+
+    function pointOf(event) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    }
+
+    const inBox = (point, box) =>
+      point.x >= box.x &&
+      point.x <= box.x + box.w &&
+      point.y >= box.y &&
+      point.y <= box.y + box.h;
+
+    const shareButtonAt = (point) =>
+      footerHits.some((box) => box.action === 'share' && inBox(point, box));
+
+    function currentHud() {
+      const raw = typeof options.hud === 'function' ? options.hud() : options.hud;
+      const list = Array.isArray(raw) ? raw : [raw || ''];
+      return list.map((item) => String(item || ''));
+    }
+
+    function footerRows() {
+      if (coarse) {
+        const extra = mobileMoreOpen && options.mobileExtra ? options.mobileExtra() : [];
+        const hasMore = extra && extra.length;
+        const main = (options.mobileMain ? options.mobileMain() : [])
+          .filter(([, action]) => action !== 'more' || (options.mobileExtra && options.mobileExtra().length))
+          .map(([label, action]) => [
+            action === 'more' ? (mobileMoreOpen ? '[less]' : '[more]') : label,
+            action
+          ]);
+        return hasMore ? [extra, main] : [main];
+      }
+      const buttons = options.desktopButtons ? options.desktopButtons() : [];
+      return [buttons];
+    }
+
+    function currentShortcuts() {
+      return options.shortcuts ? options.shortcuts() : [];
+    }
+
+    function render() {
+      if (destroyed) return;
+      const resized = syncSize();
+
+      // Pick the longest HUD line that fits, falling back to shorter variants.
+      const candidates = currentHud();
+      let hud = candidates[0] || '';
+      let hudFont = fontSize;
+      ctx.font = `${hudFont}px ${fontFamily}`;
+      let hudW = ctx.measureText(hud).width + 12;
+      for (let i = 1; i < candidates.length && hudW > width - 20; i++) {
+        hud = candidates[i];
+        hudW = ctx.measureText(hud).width + 12;
+      }
+      if (hudW > width - 20) {
+        hudFont = Math.max(9, Math.round(fontSize * 0.8));
+        ctx.font = `${hudFont}px ${fontFamily}`;
+        hudW = ctx.measureText(hud).width + 12;
+      }
+
+      const rows = footerRows();
+      const shortcuts = shortcutsOpen && !coarse ? currentShortcuts() : [];
+      const signature = JSON.stringify([
+        width, height, dpr, coarse, fontSize, fontFamily, hudFont, hud,
+        rows, shortcutsOpen, shortcuts, toastText
+      ]);
+      if (!resized && signature === lastSignature) return;
+      lastSignature = signature;
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      ctx.textBaseline = 'top';
+      ctx.textAlign = 'left';
+
+      const pad = 6;
+      const hudH = hudFont + pad * 2;
+      const hudX = coarse ? Math.max(10, (width - hudW) / 2) : 10;
+
+      // shortcuts button on the right (desktop only)
+      shortcutsButton = null;
+      if (!coarse) {
+        ctx.font = `${hudFont}px ${fontFamily}`;
+        const btnLabel = '[shortcuts]';
+        const btnW = ctx.measureText(btnLabel).width + pad * 2;
+        const btnX = width - btnW - 10;
+        if (btnX > hudX + hudW + 8) {
+          shortcutsButton = { x: btnX, y: 8, w: btnW, h: hudH };
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+          ctx.fillRect(btnX, 8, btnW, hudH);
+          ctx.fillStyle = '#a5b4fc';
+          ctx.textAlign = 'center';
+          ctx.fillText(btnLabel, btnX + btnW / 2, 8 + pad);
+          ctx.textAlign = 'left';
+        }
+      }
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+      ctx.fillRect(hudX, 8, hudW, hudH);
+      ctx.fillStyle = '#a5b4fc';
+      ctx.font = `${hudFont}px ${fontFamily}`;
+      ctx.textAlign = coarse ? 'center' : 'left';
+      ctx.fillText(hud, coarse ? hudX + hudW / 2 : 10 + pad, 8 + pad);
+      ctx.textAlign = 'left';
+
+      // footer
+      const rowGap = 6;
+      const footerPad = coarse ? 4 : 6;
+      const footerGap = coarse ? 4 : 8;
+      const bh = fontSize + footerPad * 2;
+      const maxRowWidth = Math.max(1, width - 16);
+      const wrapped = [];
+      ctx.font = `${fontSize}px ${fontFamily}`;
+      for (const row of rows) {
+        let current = [];
+        let currentW = 0;
+        for (const entry of row) {
+          const [label, action] = entry;
+          const w = ctx.measureText(label).width + footerPad * 2;
+          if (current.length && currentW + footerGap + w > maxRowWidth) {
+            wrapped.push(current);
+            current = [];
+            currentW = 0;
+          }
+          current.push({ label, action, w });
+          currentW += (current.length > 1 ? footerGap : 0) + w;
+        }
+        if (current.length) wrapped.push(current);
+      }
+      const totalH = wrapped.length * bh + rowGap * Math.max(0, wrapped.length - 1);
+      let top = Math.max(8, height - 8 - totalH);
+      footerHits = [];
+      wrapped.forEach((group) => {
+        const rowW = group.reduce((sum, item) => sum + item.w, 0) + footerGap * (group.length - 1);
+        let bx = Math.max(8, (width - rowW) / 2);
+        group.forEach(({ label, action, w }) => {
+          footerHits.push({ x: bx, y: top, w, h: bh, action });
+          ctx.fillStyle = 'rgba(99, 102, 241, 0.16)';
+          ctx.fillRect(bx, top, w, bh);
+          ctx.fillStyle = '#e9eaff';
+          ctx.textAlign = 'center';
+          ctx.fillText(label, bx + w / 2, top + footerPad);
+          bx += w + footerGap;
+        });
+        top += bh + rowGap;
+      });
+      ctx.textAlign = 'left';
+
+      if (shortcutsOpen && !coarse && shortcuts.length) {
+        const panelPad = 6;
+        const rowGapPanel = 4;
+        const panelWidths = shortcuts.map(([k, d]) =>
+          ctx.measureText(`${k}  ${d}`).width + panelPad * 2
+        );
+        const maxW = Math.max(...panelWidths);
+        const panelW = maxW + panelPad * 2;
+        const panelBh = fontSize + panelPad * 2;
+        const panelH = shortcuts.length * panelBh + rowGapPanel * (shortcuts.length - 1);
+        const panelX = width - panelW - 10;
+        const panelY = 8 + hudH + 8;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.88)';
+        ctx.fillRect(panelX, panelY, panelW, panelH);
+        ctx.strokeStyle = 'rgba(99, 102, 241, 0.5)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(panelX + 0.5, panelY + 0.5, panelW - 1, panelH - 1);
+        ctx.textAlign = 'left';
+        shortcuts.forEach(([k, d], i) => {
+          const y = panelY + panelPad + i * (panelBh + rowGapPanel);
+          const x = panelX + panelPad;
+          ctx.fillStyle = '#a5b4fc';
+          ctx.fillText(k, x, y);
+          const kW = ctx.measureText(k).width + 8;
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText(d, x + kW, y);
+        });
+      }
+
+      if (toastText) {
+        ctx.font = `${fontSize}px ${fontFamily}`;
+        ctx.textAlign = 'center';
+        const tw = ctx.measureText(toastText).width + pad * 2;
+        const ty = 8 + hudH + 8;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
+        ctx.fillRect((width - tw) / 2, ty, tw, fontSize + pad * 2);
+        ctx.fillStyle = '#e9eaff';
+        ctx.fillText(toastText, width / 2, ty + pad);
+        ctx.textAlign = 'left';
+      }
+    }
+
+    function toast(text) {
+      if (destroyed) return;
+      toastText = text || '';
+      clearTimeout(toastTimer);
+      toastTimer = 0;
+      render();
+      if (toastText) {
+        toastTimer = setTimeout(() => {
+          toastTimer = 0;
+          toastText = '';
+          render();
+        }, 2200);
+      }
+    }
+
+    function onPointerDown(event) {
+      if (destroyed) return;
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      const point = pointOf(event);
+      if (!coarse && shortcutsButton && inBox(point, shortcutsButton)) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      const shareHit = footerHits.find((box) => box.action === 'share' && inBox(point, box));
+      if (shareHit) {
+        shareArmed = true;
+        event.stopPropagation();
+        return;
+      }
+      shareArmed = false;
+      const button = footerHits.find((box) => inBox(point, box));
+      if (!button) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (button.action === 'more') {
+        mobileMoreOpen = !mobileMoreOpen;
+        render();
+      } else if (options.onAction) {
+        options.onAction(button.action);
+      }
+    }
+
+    function onClick(event) {
+      if (destroyed) return;
+      const point = pointOf(event);
+      if (shortcutsOpen && shortcutsButton && inBox(point, shortcutsButton)) {
+        event.preventDefault();
+        event.stopPropagation();
+        shortcutsOpen = false;
+        render();
+        return;
+      }
+      if (!coarse && shortcutsButton && inBox(point, shortcutsButton)) {
+        event.preventDefault();
+        event.stopPropagation();
+        shortcutsOpen = !shortcutsOpen;
+        render();
+        return;
+      }
+      const armed = shareArmed;
+      shareArmed = false;
+      if (!armed || !shareButtonAt(point)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (options.onAction) options.onAction('share');
+    }
+
+    function onResize() {
+      if (destroyed) return;
+      coarse = appIsMobile();
+      if (coarse) shortcutsOpen = false;
+      render();
+    }
+
+    terminal.addEventListener('pointerdown', onPointerDown, true);
+    terminal.addEventListener('click', onClick, true);
+    window.addEventListener('resize', onResize);
+
+    render();
+
+    return {
+      render,
+      toast,
+      destroy() {
+        if (destroyed) return;
+        destroyed = true;
+        clearTimeout(toastTimer);
+        toastTimer = 0;
+        terminal.removeEventListener('pointerdown', onPointerDown, true);
+        terminal.removeEventListener('click', onClick, true);
+        window.removeEventListener('resize', onResize);
+        canvas.remove();
+      },
+      isCoarse() {
+        return coarse;
+      }
+    };
+  }
+
   function matrixRain() {
     if (busy || modalRunning()) return;
 
@@ -3686,6 +4027,25 @@
     const canvas = document.createElement('canvas');
     canvas.className = 'matrix-screen';
     terminal.appendChild(canvas);
+
+    const chrome = createAppChrome({
+      terminal,
+      hud: () => (appIsMobile()
+        ? ['[C] indigo rain', '[C]']
+        : ['cmatrix  indigo rain', 'cmatrix']),
+      shortcuts: () => [
+        ['q / esc / ctrl+c', 'quit']
+      ],
+      desktopButtons: () => [
+        ['[ quit ]', 'quit']
+      ],
+      mobileMain: () => [
+        ['[quit]', 'quit']
+      ],
+      onAction: (action) => {
+        if (action === 'quit') stop();
+      }
+    });
 
     const ctx = canvas.getContext('2d');
     const dpr = window.devicePixelRatio || 1;
@@ -3734,6 +4094,7 @@
     terminal.classList.add('matrix');
     input.disabled = true;
     input.blur();
+    chrome.render();
 
     let frame = 0;
     let stopped = false;
@@ -3744,6 +4105,7 @@
       stopped = true;
 
       cancelAnimationFrame(frame);
+      chrome.destroy();
       canvas.remove();
       terminal.classList.remove('matrix');
       input.disabled = false;
@@ -3990,10 +4352,105 @@
     let drawing = false;
     let paintValue = 1;
     let lastCell = null;
-    let footerHits = [];
-    let shareHit = null;
-    let toastText = '';
     let stepMs = 140;
+
+    const chrome = createAppChrome({
+      terminal,
+      hud: () => {
+        const state = paused ? 'paused' : 'running';
+        const speed = `${(140 / stepMs).toFixed(1)}x`;
+        if (appIsMobile()) {
+          const badge = edit ? '[E]' : '[L]';
+          return [
+            `${badge} gen ${generations}  pop ${pop}  ${state}  ${speed}`,
+            `${badge} gen ${generations}  pop ${pop}  ${state}`,
+            `${badge} gen ${generations}  pop ${pop}`,
+            `${badge} g${generations} p${pop}`
+          ];
+        }
+        const name = edit ? 'life -e' : 'life';
+        return [
+          `${name}  gen ${generations}  pop ${pop}  ${state}  ${speed}`,
+          `${name}  gen ${generations}  pop ${pop}  ${state}`,
+          `${name}  gen ${generations}  pop ${pop}`,
+          `${name}  g${generations} p${pop}`
+        ];
+      },
+      shortcuts: () => (edit
+        ? [
+            ['drag', 'draw or erase'],
+            ['1-5', 'place pattern'],
+            ['space', 'run / pause'],
+            ['n', 'step one generation'],
+            ['+/-', 'speed'],
+            ['s', 'share board'],
+            ['c', 'clear board'],
+            ['q / esc / ctrl+c', 'quit']
+          ]
+        : [
+            ['+/-', 'speed'],
+            ['s', 'share board'],
+            ['q / esc / ctrl+c', 'quit']
+          ]),
+      desktopButtons: () => (edit
+        ? [
+            ['[ - ]', 'slower'],
+            ['[ + ]', 'faster'],
+            [paused ? '[ run ]' : '[ pause ]', 'run'],
+            ['[ clear ]', 'clear'],
+            ['[ share ]', 'share'],
+            ['[ quit ]', 'quit']
+          ]
+        : [
+            ['[ - ]', 'slower'],
+            ['[ + ]', 'faster'],
+            ['[ share ]', 'share'],
+            ['[ quit ]', 'quit']
+          ]),
+      mobileMain: () => (edit
+        ? [
+            ['[-]', 'slower'],
+            ['[+]', 'faster'],
+            ['[share]', 'share'],
+            ['[more]', 'more'],
+            ['[quit]', 'quit']
+          ]
+        : [
+            ['[-]', 'slower'],
+            ['[+]', 'faster'],
+            ['[share]', 'share'],
+            ['[quit]', 'quit']
+          ]),
+      mobileExtra: () => (edit
+        ? [
+            [paused ? '[run]' : '[pause]', 'run'],
+            ['[step]', 'step'],
+            ['[clear]', 'clear']
+          ]
+        : []),
+      onAction: (action) => {
+        if (action === 'quit') stop();
+        else if (action === 'slower') {
+          stepMs = Math.min(600, stepMs + 20);
+          dirty = true;
+        } else if (action === 'faster') {
+          stepMs = Math.max(40, stepMs - 20);
+          dirty = true;
+        } else if (action === 'run') {
+          paused = !paused;
+          acc = 0;
+          dirty = true;
+          chrome.toast(paused ? 'paused' : 'running');
+        } else if (action === 'clear') {
+          clearBoard();
+          chrome.toast('board cleared');
+        } else if (action === 'step') {
+          if (paused) step();
+        } else if (action === 'share') {
+          shareBoard();
+        }
+      }
+    });
 
     function countPop() {
       let n = 0;
@@ -4067,20 +4524,10 @@
       return out + '!';
     }
 
-    function toast(text) {
-      toastText = text;
-      dirty = true;
-      setTimeout(() => {
-        if (toastText !== text) return;
-        toastText = '';
-        dirty = true;
-      }, 2200);
-    }
-
     function shareBoard() {
       const rle = encodeBoard();
       if (!rle) {
-        toast('nothing to share yet');
+        chrome.toast('nothing to share yet');
         return;
       }
       const url = `${location.origin}${location.pathname}#life=${rle}`;
@@ -4091,7 +4538,7 @@
         // the address bar is a nicety, not a requirement
       }
       copyText(url).then((copied) => {
-        toast(copied ? 'link copied' : 'link in address bar');
+        chrome.toast(copied ? 'link copied' : 'link in address bar');
       });
     }
 
@@ -4220,158 +4667,7 @@
         }
       }
 
-      ctx.font = `${fontSize}px ${style.fontFamily}`;
-      ctx.textBaseline = 'top';
-      ctx.textAlign = 'left';
-
-      const pad = 6;
-      const state = `${paused ? 'paused' : 'running'} · ${(140 / stepMs).toFixed(1)}x`;
-
-      // HUD compacts and shrinks instead of overflowing on narrow screens
-      let hudFont = fontSize;
-      let hud = `life  gen ${generations}  pop ${pop}  ${state}`;
-      let hudW = ctx.measureText(hud).width + pad * 2;
-      if (hudW > width - 20) {
-        hud = `gen ${generations}  pop ${pop}  ${state}`;
-        hudW = ctx.measureText(hud).width + pad * 2;
-      }
-      if (hudW > width - 20) {
-        hudFont = Math.max(9, Math.round(fontSize * 0.8));
-        ctx.font = `${hudFont}px ${style.fontFamily}`;
-        hudW = ctx.measureText(hud).width + pad * 2;
-      }
-      const hudX = coarse ? Math.max(10, (width - hudW) / 2) : 10;
-      const hudH = hudFont + pad * 2;
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
-      ctx.fillRect(hudX, 8, hudW, hudH);
-      ctx.fillStyle = '#a5b4fc';
-      ctx.textAlign = coarse ? 'center' : 'left';
-      ctx.fillText(hud, coarse ? hudX + hudW / 2 : 10 + pad, 8 + pad);
-      ctx.textAlign = 'left';
-      ctx.font = `${fontSize}px ${style.fontFamily}`;
-
-      footerHits = [];
-      shareHit = null;
-
-      // desktop edit mode: share button top-right, wrapping below the HUD if tight
-      if (edit && !coarse) {
-        const label = '[ share ]';
-        const w = ctx.measureText(label).width + pad * 2;
-        const h = fontSize + pad * 2;
-        let x = width - 10 - w;
-        let y = 8;
-        if (x < 10 + hudW + 12) y = 8 + hudFont + pad * 2 + 6;
-        shareHit = { x, y, w, h };
-        ctx.fillStyle = 'rgba(99, 102, 241, 0.16)';
-        ctx.fillRect(x, y, w, h);
-        ctx.fillStyle = '#e9eaff';
-        ctx.textAlign = 'center';
-        ctx.fillText(label, x + w / 2, y + pad);
-      }
-
-      if (toastText) {
-        ctx.textAlign = 'center';
-        const tw = ctx.measureText(toastText).width + pad * 2;
-        const ty = 8 + hudFont + pad * 2 + 8;
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
-        ctx.fillRect((width - tw) / 2, ty, tw, fontSize + pad * 2);
-        ctx.fillStyle = '#e9eaff';
-        ctx.fillText(toastText, width / 2, ty + pad);
-      }
-
-      if (coarse) {
-        // touch: one bottom bar for both modes; edit just adds its tools
-        const labels = edit
-          ? [
-              [paused ? '[ run ]' : '[ pause ]', 'run'],
-              ['[ clear ]', 'clear'],
-              ['[ share ]', 'share'],
-              ['[ - ]', 'slower'],
-              ['[ + ]', 'faster'],
-              ['[ quit ]', 'quit']
-            ]
-          : [
-              ['[ - ]', 'slower'],
-              ['[ + ]', 'faster'],
-              ['[ quit ]', 'quit']
-            ];
-        const gap = 8;
-        const rowGap = 6;
-        const bh = fontSize + pad * 2;
-        const widths = labels.map(([label]) => ctx.measureText(label).width + pad * 2);
-        const rowWidth = (items) =>
-          items.reduce((sum, item) => sum + widths[item], 0) + gap * (items.length - 1);
-        const all = labels.map((_, i) => i);
-        const maxRowWidth = Math.max(1, width - 16);
-        let rowGroups = [all];
-
-        if (rowWidth(all) > maxRowWidth) {
-          // try two centered rows first; wrap further only if still too wide
-          let best = null;
-          for (let split = 1; split < all.length; split++) {
-            const first = all.slice(0, split);
-            const second = all.slice(split);
-            const widest = Math.max(rowWidth(first), rowWidth(second));
-            if (widest <= maxRowWidth && (!best || widest < best.widest)) {
-              best = { rows: [first, second], widest };
-            }
-          }
-          if (best) {
-            rowGroups = best.rows;
-          } else {
-            rowGroups = [];
-            let current = [];
-            for (const item of all) {
-              const next = [...current, item];
-              if (current.length && rowWidth(next) > maxRowWidth) {
-                rowGroups.push(current);
-                current = [item];
-              } else {
-                current = next;
-              }
-            }
-            if (current.length) rowGroups.push(current);
-          }
-        }
-
-        const totalH = rowGroups.length * bh + rowGap * (rowGroups.length - 1);
-        let top = height - 8 - totalH;
-        rowGroups.forEach((group) => {
-          let bx = Math.max(8, (width - rowWidth(group)) / 2);
-          group.forEach((index) => {
-            const [label, action] = labels[index];
-            const w = widths[index];
-            footerHits.push({ x: bx, y: top, w, h: bh, action });
-            ctx.fillStyle = 'rgba(99, 102, 241, 0.16)';
-            ctx.fillRect(bx, top, w, bh);
-            ctx.fillStyle = '#e9eaff';
-            ctx.textAlign = 'center';
-            ctx.fillText(label, bx + w / 2, top + pad);
-            bx += w + gap;
-          });
-          top += bh + rowGap;
-        });
-      } else {
-        // desktop: keyboard hints bottom-right
-        const hints = edit
-          ? paused
-            ? ['drag: draw · 1-5: stamps', 'space: run · n: step · s: share · c: clear · q: quit']
-            : ['+/-: speed · space: pause · q: quit']
-          : ['+/-: speed · q: quit'];
-        let hy = height - 8 - (fontSize + pad * 2);
-        hints
-          .slice()
-          .reverse()
-          .forEach((line) => {
-            const hintW = ctx.measureText(line).width + pad * 2;
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
-            ctx.fillRect(width - 10 - hintW, hy, hintW, fontSize + pad * 2);
-            ctx.fillStyle = '#6366f1';
-            ctx.textAlign = 'right';
-            ctx.fillText(line, width - 10 - pad, hy + pad);
-            hy -= fontSize + pad * 2 + 2;
-          });
-      }
+      chrome.render();
     }
 
     function stop() {
@@ -4379,6 +4675,7 @@
       stopped = true;
 
       cancelAnimationFrame(frame);
+      chrome.destroy();
       canvas.remove();
       terminal.classList.remove('life');
       input.disabled = false;
@@ -4412,17 +4709,17 @@
         dirty = true;
         return;
       }
+      if (event.code === 'KeyS' || event.key === 's' || event.key === 'S') {
+        event.preventDefault();
+        if (!event.repeat) shareBoard();
+        return;
+      }
       if (!edit || event.repeat) return;
       if (event.code === 'Space' || event.key === ' ') {
         event.preventDefault();
         paused = !paused;
         acc = 0;
         dirty = true;
-        return;
-      }
-      if (event.code === 'KeyS' || event.key === 's' || event.key === 'S') {
-        event.preventDefault();
-        shareBoard();
         return;
       }
       if (event.code === 'KeyN' || event.key === 'n' || event.key === 'N') {
@@ -4444,53 +4741,13 @@
       }
     }
 
-    const inBox = (point, box) =>
-      point.x >= box.x &&
-      point.x <= box.x + box.w &&
-      point.y >= box.y &&
-      point.y <= box.y + box.h;
-
-    const shareButtonAt = (point) =>
-      (shareHit && inBox(point, shareHit)) ||
-      footerHits.some((b) => b.action === 'share' && inBox(point, b));
-
-    // pointerdown on touch is not a user activation; copy on click instead
-    let shareArmed = false;
-    canvas.addEventListener('click', (event) => {
-      const armed = shareArmed;
-      shareArmed = false;
-      if (!armed || !shareButtonAt(canvasPoint(event))) return;
-      event.preventDefault();
-      event.stopPropagation();
-      shareBoard();
-    });
-
     canvas.addEventListener('pointerdown', (event) => {
+      if (!edit || !paused) return;
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
       const point = canvasPoint(event);
-      shareArmed = shareButtonAt(point);
-      if (shareArmed) return;
-      event.preventDefault();
-      const button = footerHits.find((b) => inBox(point, b));
-      if (button) {
-        if (button.action === 'quit') stop();
-        else if (button.action === 'clear') clearBoard();
-        else if (button.action === 'run') {
-          paused = !paused;
-          acc = 0;
-          dirty = true;
-        } else if (button.action === 'slower') {
-          stepMs = Math.min(600, stepMs + 20);
-          dirty = true;
-        } else if (button.action === 'faster') {
-          stepMs = Math.max(40, stepMs - 20);
-          dirty = true;
-        }
-        return;
-      }
-      if (!edit) return;
-      if (!paused) return;
       const cell = cellAt(point);
       if (!cell) return;
+      event.preventDefault();
       drawing = true;
       paintValue = alive[cell.i] ? 0 : 1;
       setCell(cell.i, paintValue);
@@ -5928,6 +6185,81 @@
     let score = 0;
     let gameOver = false;
     let speed = 65;
+    let paused = false;
+    let frame = 0;
+    let last = 0;
+    let lag = 0;
+
+    const chrome = createAppChrome({
+      terminal: terminalEl,
+      hud: () => {
+        const state = paused ? 'paused' : 'running';
+        const len = snakeBody.length;
+        if (appIsMobile()) {
+          return [
+            `[S] score ${score}  len ${len}  ${state}`,
+            `[S] score ${score}  len ${len}`,
+            `[S] score ${score}`,
+            `[S] ${score}`
+          ];
+        }
+        return [
+          `snake  score ${score}  len ${len}  ${state}`,
+          `snake  score ${score}  len ${len}`,
+          `snake  score ${score}`,
+          `snake  ${score}`
+        ];
+      },
+      shortcuts: () => [
+        ['arrows / WASD', 'move'],
+        ['space / p', 'pause'],
+        ['r', 'restart'],
+        ['q / esc / ctrl+c', 'quit']
+      ],
+      desktopButtons: () => [
+        [paused ? '[ run ]' : '[ pause ]', 'pause'],
+        ['[ restart ]', 'restart'],
+        ['[ quit ]', 'quit']
+      ],
+      mobileMain: () => [
+        [paused ? '[run]' : '[pause]', 'pause'],
+        ['[restart]', 'restart'],
+        ['[quit]', 'quit']
+      ],
+      onAction: (action) => {
+        if (action === 'pause') {
+          paused = !paused;
+          lag = 0;
+          chrome.toast(paused ? 'paused' : 'running');
+          draw();
+        } else if (action === 'restart') {
+          resetSnake();
+          chrome.toast('restarted');
+          draw();
+        } else if (action === 'quit') {
+          stop();
+        }
+      }
+    });
+
+    function resetSnake() {
+      const cx = Math.floor(cols / 2);
+      const cy = Math.floor(playRows / 2);
+      snakeBody.length = 0;
+      snakeBody.push(
+        { x: cx, y: cy },
+        { x: Math.max(0, cx - 1), y: cy },
+        { x: Math.max(0, cx - 2), y: cy }
+      );
+      dir = { x: 1, y: 0 };
+      nextDir = { x: 1, y: 0 };
+      score = 0;
+      gameOver = false;
+      paused = false;
+      speed = 65;
+      lag = 0;
+      placeFood();
+    }
 
     function placeFood() {
       let pos;
@@ -5946,12 +6278,6 @@
       ctx.strokeStyle = '#6366f1';
       ctx.lineWidth = 1;
       ctx.strokeRect(0.5, 0.5, width - 1, height - 1);
-
-      ctx.fillStyle = '#6366f1';
-      ctx.font = `${fontSize}px ${style.fontFamily}`;
-      ctx.textBaseline = 'top';
-      ctx.textAlign = 'start';
-      ctx.fillText(`score: ${score}`, 10, 6);
 
       ctx.fillStyle = '#f43f5e';
       ctx.font = `${fontSize}px ${style.fontFamily}`;
@@ -5978,6 +6304,7 @@
 
       ctx.textAlign = 'start';
       ctx.textBaseline = 'top';
+      chrome.render();
 
       if (gameOver) {
         stop();
@@ -6022,6 +6349,7 @@
       snakeRunning = false;
 
       cancelAnimationFrame(frame);
+      chrome.destroy();
       canvas.remove();
       terminalEl.classList.remove('snake');
       input.disabled = false;
@@ -6095,9 +6423,23 @@
       else if (event.key === 's' && dir.y === 0) nextDir = { x: 0, y: 1 };
       else if (event.key === 'a' && dir.x === 0) nextDir = { x: -1, y: 0 };
       else if (event.key === 'd' && dir.x === 0) nextDir = { x: 1, y: 0 };
-      else if (event.key === 'Escape' || event.key === 'q') {
+      else if (event.code === 'KeyQ' || event.key === 'Escape' || event.key === 'q' || event.key === 'Q') {
         stop();
         return;
+      }
+      else if (event.code === 'KeyP' || event.key === 'p' || event.key === 'P' || event.code === 'Space' || event.key === ' ') {
+        if (!event.repeat) {
+          paused = !paused;
+          lag = 0;
+          chrome.toast(paused ? 'paused' : 'running');
+        }
+      }
+      else if (event.code === 'KeyR' || event.key === 'r' || event.key === 'R') {
+        if (!event.repeat) {
+          resetSnake();
+          chrome.toast('restarted');
+          draw();
+        }
       }
 
       event.preventDefault();
@@ -6107,24 +6449,24 @@
     input.disabled = true;
     input.blur();
 
-    let frame = 0;
-    let last = 0;
-    let lag = 0;
-
     function loop(now) {
       if (!snakeRunning) return;
 
       const dt = last ? now - last : 0;
       last = now;
-      lag += dt;
 
-      const verticalScale = cellH / snakeCellW;
-      const currentDelay = (dir.y !== 0) ? speed * verticalScale : speed;
+      if (paused) {
+        lag = 0;
+      } else {
+        lag += dt;
+        const verticalScale = cellH / snakeCellW;
+        const currentDelay = (dir.y !== 0) ? speed * verticalScale : speed;
 
-      while (lag >= currentDelay) {
-        update();
-        if (!snakeRunning) return;
-        lag -= currentDelay;
+        while (lag >= currentDelay) {
+          update();
+          if (!snakeRunning) return;
+          lag -= currentDelay;
+        }
       }
 
       if (!snakeRunning) return;
@@ -6192,13 +6534,8 @@
     const pre = document.createElement('pre');
     pre.className = 'tetris-text';
     screen.appendChild(pre);
-    const controls = document.createElement('div');
-    controls.className = 'tetris-controls';
-    screen.appendChild(controls);
     terminalEl.appendChild(screen);
 
-    const coarse =
-      window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     let cellPx = (charWidth > 0 ? charWidth : 8) * 2;
 
     // 10 x 20 visible, plus two hidden rows on top to spawn into
@@ -6261,6 +6598,76 @@
 
     const level = () => Math.floor(lines / 10) + 1;
     const matrixOf = (piece) => ROTS[piece.type][piece.rot];
+
+    const chrome = createAppChrome({
+      terminal: terminalEl,
+      hud: () => {
+        const state = paused ? '  paused' : '';
+        if (appIsMobile()) {
+          return [
+            `[T] score ${score}  level ${level()}  lines ${lines}${state}`,
+            `[T] score ${score}  level ${level()}  lines ${lines}`,
+            `[T] score ${score}  L${level()}  lines ${lines}`,
+            `[T] ${score}  L${level()}`,
+            `[T] ${score}`
+          ];
+        }
+        return [
+          `tetris  score ${score}  level ${level()}  lines ${lines}${state}`,
+          `tetris  score ${score}  level ${level()}  lines ${lines}`,
+          `tetris  score ${score}  L${level()}  lines ${lines}`,
+          `tetris  score ${score}`
+        ];
+      },
+      shortcuts: () => [
+        ['arrows / WASD', 'move / spin'],
+        ['z', 'spin back'],
+        ['space', 'slam'],
+        ['p', 'pause'],
+        ['q / esc / ctrl+c', 'quit']
+      ],
+      desktopButtons: () => [
+        [paused ? '[ run ]' : '[ pause ]', 'pause'],
+        ['[ slam ]', 'slam'],
+        ['[ quit ]', 'quit']
+      ],
+      mobileMain: () => [
+        [paused ? '[run]' : '[pause]', 'pause'],
+        ['[slam]', 'slam'],
+        ['[more]', 'more'],
+        ['[quit]', 'quit']
+      ],
+      mobileExtra: () => [
+        ['[spin]', 'spin'],
+        ['[left]', 'left'],
+        ['[down]', 'down'],
+        ['[right]', 'right']
+      ],
+      onAction: (action) => {
+        if (action === 'quit') {
+          stop(false);
+        } else if (action === 'pause') {
+          if (gameOver) return;
+          paused = !paused;
+          dirty = true;
+          chrome.toast(paused ? 'paused' : 'running');
+        } else if (action === 'slam') {
+          hardDrop();
+        } else if (action === 'spin') {
+          tryRotate(1);
+        } else if (action === 'left') {
+          tryMove(-1);
+        } else if (action === 'right') {
+          tryMove(1);
+        } else if (action === 'down' && current && !paused && !gameOver) {
+          if (!collides(matrixOf(current), current.x, current.y + 1)) {
+            current.y++;
+            score++;
+            dirty = true;
+          }
+        }
+      }
+    });
 
     function refillBag() {
       queue = [...TYPES];
@@ -6406,6 +6813,7 @@
 
       cancelAnimationFrame(frame);
       clearTimeout(flashTimer);
+      chrome.destroy();
       screen.remove();
       terminalEl.classList.remove('tetris');
       input.disabled = false;
@@ -6527,54 +6935,11 @@
       });
       linesOut.push(border('└' + bar + '┘'));
 
-      // touch layout: panel under the board instead of beside it
-      if (coarse) {
-        lastLineChars = COLS * 2 + 2;
-        pre.innerHTML = linesOut.join('\n');
-
-        const nextLines = nextShapeLines()
-          .map((entry) => entry.html)
-          .join('\n');
-        const stats = `score ${score}  level ${level()}  lines ${lines}`;
-        controls.innerHTML = [
-          `<div class="tk-stats">${stats}</div>`,
-          `<div class="tk-next"><span class="tk-label">next ${nextType || ''}</span>\n${nextLines || ''}</div>`,
-          '<div class="tk-spacer"></div>',
-          '<div class="tk-actions">',
-          '  <span class="tk-btn" data-act="drop">[ slam ]</span>',
-          '  <span class="tk-btn tk-btn-quit" data-act="quit">[ quit ]</span>',
-          '</div>',
-          '<div class="tk-hints">tap: spin · drag: move · flick down: slam</div>'
-        ].join('');
-        return;
-      }
-
-      // side panel, same text rows as the board
+      // next-piece preview beside the board
       const hud = [];
       const hudText = (text) => hud.push({ html: text, len: text.length });
-      hudText('tetris');
-      hudText('');
-      hudText(`score ${score}`);
-      hudText(`level ${level()}`);
-      hudText(`lines ${lines}`);
-      hudText('');
       hudText(`next ${nextType || ''}`);
       hud.push(...nextShapeLines());
-      hudText('');
-      // hints sit on the last interior row of the board
-      const padToBottom = (count) => {
-        const start = linesOut.length - 1 - count;
-        while (hud.length < start) hudText('');
-      };
-      padToBottom(8);
-      hudText('arrows: move');
-      hudText('down: soft drop');
-      hudText('space: slam');
-      hudText('up: spin');
-      hudText('x: spin');
-      hudText('z: spin back');
-      hudText('p: pause');
-      hudText('q: quit');
 
       const hudW = hud.reduce((max, entry) => Math.max(max, entry.len), 0);
       lastLineChars = COLS * 2 + 2 + hudW;
@@ -6583,6 +6948,7 @@
         if (!entry) return line;
         return `${line}  ${entry.html}${' '.repeat(Math.max(0, hudW - entry.len))}`;
       }).join('\n');
+      chrome.render();
     }
 
     function onKey(event) {
@@ -6608,6 +6974,7 @@
         event.preventDefault();
         paused = !paused;
         dirty = true;
+        chrome.toast(paused ? 'paused' : 'running');
         return;
       }
 
@@ -6683,60 +7050,7 @@
 
     const pointOf = (event) => ({ x: event.clientX, y: event.clientY });
 
-    let controlPointerId = null;
-    let controlStart = null;
-    let controlAct = null;
-
-    controls.addEventListener('pointerdown', (event) => {
-      const button = event.target.closest && event.target.closest('[data-act]');
-      if (!button) return;
-      // Prevent the board's gesture handler from seeing button presses.
-      event.preventDefault();
-      event.stopPropagation();
-      controlPointerId = event.pointerId;
-      controlStart = { x: event.clientX, y: event.clientY };
-      controlAct = button.dataset.act || null;
-      try {
-        button.setPointerCapture(event.pointerId);
-      } catch {
-        // optional
-      }
-    });
-
-    controls.addEventListener('pointerup', (event) => {
-      const button = event.target.closest && event.target.closest('[data-act]');
-      if (event.pointerId !== controlPointerId) return;
-      const act = controlAct;
-      const start = controlStart;
-      controlPointerId = null;
-      controlStart = null;
-      controlAct = null;
-      if (!button || !act || !start) return;
-      const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y);
-      // Only trigger on a deliberate tap/click, not a flick/slide over the button.
-      if (moved > 10) return;
-      if (button.dataset.act !== act) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (act === 'drop') hardDrop();
-      else if (act === 'quit') stop(false);
-    });
-
-    controls.addEventListener('pointercancel', (event) => {
-      if (event.pointerId !== controlPointerId) return;
-      controlPointerId = null;
-      controlStart = null;
-      controlAct = null;
-    });
-
     screen.addEventListener('pointerdown', (event) => {
-      const button = event.target.closest && event.target.closest('[data-act]');
-      if (button) {
-        // touch buttons are handled via click to avoid accidental "flick-over" triggers
-        event.preventDefault();
-        return;
-      }
-      if (event.target.closest && event.target.closest('.tetris-controls')) return;
       if (event.pointerType !== 'touch' || !event.isPrimary || paused || gameOver) return;
       pointerId = event.pointerId;
       pointerStart = { ...pointOf(event), time: performance.now() };

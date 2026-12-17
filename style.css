@@ -161,6 +161,18 @@ body {
   touch-action: none;
 }
 
+.app-chrome-screen {
+  position: absolute;
+  top: 34px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 11;
+  display: block;
+  background: transparent;
+  pointer-events: none;
+}
+
 .tetris-screen {
   position: absolute;
   top: 34px;
@@ -169,15 +181,14 @@ body {
   left: 0;
   z-index: 10;
   display: flex;
-  justify-content: flex-start;
+  justify-content: center;
   align-items: center;
   flex-direction: column;
   overflow: hidden;
-  padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  padding: 48px 10px calc(52px + env(safe-area-inset-bottom, 0px));
   touch-action: none;
   user-select: none;
   background: #000;
-  gap: 10px;
 }
 
 .tetris-text {
@@ -196,106 +207,10 @@ body {
   font-weight: 700;
 }
 
-.tetris-controls {
-  display: none;
-}
-
-@media (pointer: coarse) {
-  .tetris-screen {
-    padding-top: 6px;
-    gap: 8px;
-  }
-
+@media (pointer: coarse), (max-width: 700px) {
   .tetris-text {
     font-size: 14px;
     flex: 0 0 auto;
-  }
-
-  .tetris-controls {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    width: min(100%, 320px);
-    flex: 1 1 auto;
-    min-height: 0;
-    padding: 6px 2px 0;
-    color: #a5b4fc;
-    font-size: 13px;
-    line-height: 1.4;
-    font-family: inherit;
-  }
-
-  .tetris-controls .tk-stats {
-    color: #d6d9ff;
-    font-variant-numeric: tabular-nums;
-    white-space: pre-wrap;
-    text-align: center;
-  }
-
-  .tetris-controls .tk-next {
-    white-space: pre;
-    color: #a5b4fc;
-    text-align: center;
-    align-self: center;
-    width: max-content;
-    margin-inline: auto;
-  }
-
-  .tetris-controls .tk-spacer {
-    flex: 1 1 auto;
-    min-height: 8px;
-  }
-
-  .tetris-controls .tk-label {
-    color: #c7d2fe;
-  }
-
-  .tetris-controls .tk-actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: 6px;
-    gap: 24px;
-  }
-
-  .tetris-controls .tk-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 48px;
-    padding: 12px 10px;
-    color: #e9eaff;
-    background: transparent;
-    border: none;
-    border-radius: 0;
-    cursor: pointer;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-    user-select: none;
-    font: inherit;
-  }
-
-  .tetris-controls .tk-btn:active {
-    color: #ffffff;
-    background: rgba(99, 102, 241, 0.18);
-  }
-
-  .tetris-controls .tk-btn-quit {
-    margin-left: auto;
-    color: #8b90a8;
-  }
-
-  .tetris-controls .tk-btn-quit:active {
-    color: #d6d9ff;
-    background: rgba(255, 255, 255, 0.06);
-  }
-
-  .tetris-controls .tk-hints {
-    color: #7f86a8;
-    font-size: 12px;
-    text-align: left;
-    padding-top: 4px;
-    white-space: pre-wrap;
   }
 }
 
@@ -741,8 +656,7 @@ html.caps-lock {
 .life-screen,
 .mandelbrot-screen,
 .tetris-screen,
-.tetris-text,
-.tetris-controls {
+.tetris-text {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
