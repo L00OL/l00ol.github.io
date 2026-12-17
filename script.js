@@ -7261,8 +7261,8 @@
   function shakeLoop() {
     shake *= 0.9;
     if (shake > 0.03) {
-      const rx = (Math.random() - 0.5) * shake * 14;
-      const ry = (Math.random() - 0.5) * shake * 14;
+      const rx = (Math.random() - 0.5) * shake * 28;
+      const ry = (Math.random() - 0.5) * shake * 28;
       const term = document.querySelector('.terminal');
       if (term) {
         term.style.setProperty('--shake-x', `${rx.toFixed(2)}px`);
@@ -7570,7 +7570,7 @@
         reversalWindow = reversalWindow.filter((t) => reversalNow - t < 300);
         reversalWindow.push(reversalNow);
         if (reversalWindow.length >= 5) {
-          shake = Math.min(1, shake + 0.2);
+          shake = Math.min(1, shake + 0.3);
           reversalWindow = reversalWindow.slice(-2);
           if (!shakeRaf) shakeRaf = requestAnimationFrame(shakeLoop);
         }
