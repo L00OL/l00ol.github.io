@@ -61,6 +61,9 @@ body {
   border-radius: 6px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
   will-change: transform;
+  /* shake offsets are applied on top of layout position so moving the
+     window never teleports the terminal back to its origin */
+  transform: translate(var(--shake-x, 0), var(--shake-y, 0));
 }
 
 .titlebar {

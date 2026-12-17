@@ -7259,16 +7259,22 @@
   }
 
   function shakeLoop() {
-    shake *= 0.92;
+    shake *= 0.9;
     if (shake > 0.03) {
-      const rx = (Math.random() - 0.5) * shake * 12;
-      const ry = (Math.random() - 0.5) * shake * 12;
+      const rx = (Math.random() - 0.5) * shake * 14;
+      const ry = (Math.random() - 0.5) * shake * 14;
       const term = document.querySelector('.terminal');
-      if (term) term.style.transform = `translate(${rx}px,${ry}px)`;
+      if (term) {
+        term.style.setProperty('--shake-x', `${rx.toFixed(2)}px`);
+        term.style.setProperty('--shake-y', `${ry.toFixed(2)}px`);
+      }
       shakeRaf = requestAnimationFrame(shakeLoop);
     } else {
       const term = document.querySelector('.terminal');
-      if (term) term.style.transform = '';
+      if (term) {
+        term.style.removeProperty('--shake-x');
+        term.style.removeProperty('--shake-y');
+      }
       shakeRaf = 0;
     }
   }
@@ -7556,15 +7562,15 @@
       // only count reversals when moving briskly, then require the
       // direction to have flipped since the last sample
       const flipped =
-        speed > 0.6 &&
-        ((lastVx > 0 && vx < -0.15) || (lastVx < 0 && vx > 0.15) ||
-         (lastVy > 0 && vy < -0.15) || (lastVy < 0 && vy > 0.15));
+        speed > 0.35 &&
+        ((lastVx > 0 && vx < -0.12) || (lastVx < 0 && vx > 0.12) ||
+         (lastVy > 0 && vy < -0.12) || (lastVy < 0 && vy > 0.12));
       if (flipped) {
         const reversalNow = now;
-        reversalWindow = reversalWindow.filter((t) => reversalNow - t < 200);
+        reversalWindow = reversalWindow.filter((t) => reversalNow - t < 300);
         reversalWindow.push(reversalNow);
-        if (reversalWindow.length >= 7) {
-          shake = Math.min(1, shake + 0.15);
+        if (reversalWindow.length >= 5) {
+          shake = Math.min(1, shake + 0.2);
           reversalWindow = reversalWindow.slice(-2);
           if (!shakeRaf) shakeRaf = requestAnimationFrame(shakeLoop);
         }
