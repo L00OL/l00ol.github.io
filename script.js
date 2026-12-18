@@ -2454,7 +2454,7 @@
         helpLine('about', '', 'a few words'),
         helpLine('links', '[cat]', 'links by category'),
         helpLine('cmatrix', '', 'indigo rain'),
-        helpLine('fractal', maxChars >= 60 ? '[-m|-j|-b]' : '[type]', 'explore a fractal'),
+        helpLine('fractal', maxChars >= 60 ? '[-m|-j|-b]' : '[t]', 'explore a fractal'),
         helpLine('clear', '', 'clear the screen'),
         helpLine('date', '', 'current time'),
         helpLine('help', '[-a] [cmd]', 'command help')
