@@ -38,9 +38,11 @@
 
   // epilogue milestones: 8 core "you actually poked around" actions.
   // nothing happens when the last one is triggered; the ending only shows
-  // after the page is refreshed with all flags complete (like returning to
-  // a main menu). reboot wipes the flags so you can start over.
+  // once, after a page refresh with all flags complete (like returning to
+  // a main menu). reboot wipes the milestone flags so you can start over,
+  // but the epilogue itself is only ever shown once.
   const EPILOGUE_KEY = 'zerozero.epilogue';
+  const EPILOGUE_SHOWN_KEY = 'zerozero.epilogueShown';
   const EPILOGUE_FLAGS = {
     'help-a': false,
     stillalive: false,
@@ -52,7 +54,7 @@
     konami: false
   };
   let epilogueFlags = { ...EPILOGUE_FLAGS };
-  let epilogueUnlocked = false;
+  let epilogueShown = false;
 
   function loadEpilogueFlags() {
     try {
@@ -70,6 +72,13 @@
   }
   function epilogueComplete() {
     return Object.values(epilogueFlags).every(Boolean);
+  }
+  function loadEpilogueShown() {
+    try { epilogueShown = localStorage.getItem(EPILOGUE_SHOWN_KEY) === '1'; } catch {}
+  }
+  function setEpilogueShown() {
+    epilogueShown = true;
+    try { localStorage.setItem(EPILOGUE_SHOWN_KEY, '1'); } catch {}
   }
   function resetEpilogueFlags() {
     epilogueFlags = { ...EPILOGUE_FLAGS };
@@ -1837,7 +1846,6 @@
   }
 
   function promptText() {
-    if (epilogueUnlocked) return '[END] ';
     if (cwd === HOME) return 'lol@zerozero:~$ ';
     if (cwd.startsWith(HOME + '/')) return `lol@zerozero:~${cwd.slice(HOME.length)}$ `;
     return `lol@zerozero:${cwd}$ `;
@@ -1847,20 +1855,97 @@
     promptLabel.textContent = promptText();
   }
 
-// epilogue: "you've done everything. there is nothing left. go touch grass."
-  const EPILOGUE_REPLIES = {
-    help: 'you already saw the credits.',
-    stillalive: 'the song is over.',
-    break: "it's already broken.",
-    rm: "there's nothing left to remove.",
-    dvd: 'the logos have stopped bouncing.',
-    cmatrix: 'the rain stopped.',
-    matrix: 'the rain stopped.',
-    ls: 'the vault is empty now.'
-  };
+// epilogue: shown once after all 8 milestones are complete and the page
+// is refreshed. two-sided confetti launches, then the final text appears.
+  function launchCornerConfetti() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-  function epilogueReply(name) {
-    return EPILOGUE_REPLIES[name.toLowerCase()] ?? 'nothing left.';
+    const canvas = document.createElement("canvas");
+    Object.assign(canvas.style, {
+      position: "fixed",
+      inset: "0",
+      width: "100vw",
+      height: "100vh",
+      pointerEvents: "none",
+      zIndex: "9999"
+    });
+    document.body.appendChild(canvas);
+
+    const ctx = canvas.getContext("2d");
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.scale(dpr, dpr);
+
+    const colors = ["#ff595e", "#ffca3a", "#8ac926", "#1982c4", "#6a4c93"];
+    const particles = [];
+
+    function spawnCorner(originX, baseAngleDeg, count) {
+      for (let i = 0; i < count; i++) {
+        const angle = ((baseAngleDeg + (Math.random() - 0.5) * 56) * Math.PI) / 180;
+        const speed = 13 + Math.random() * 14;
+
+        particles.push({
+          x: originX,
+          y: height,
+          vx: Math.cos(angle) * speed,
+          vy: -Math.sin(angle) * speed,
+          size: 7 + Math.random() * 6,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rotation: Math.random() * Math.PI * 2,
+          spin: (Math.random() - 0.5) * 0.25,
+          wobble: Math.random() * Math.PI * 2,
+          wobbleSpeed: 0.08 + Math.random() * 0.08,
+          alpha: 1
+        });
+      }
+    }
+
+    spawnCorner(0, 60, 75);      // Bottom-left aiming up-right
+    spawnCorner(width, 120, 75); // Bottom-right aiming up-left
+
+    function animate() {
+      ctx.clearRect(0, 0, width, height);
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+
+        p.vx *= 0.985;
+        p.vy = p.vy * 0.985 + 0.42;
+
+        p.wobble += p.wobbleSpeed;
+        p.x += p.vx + Math.cos(p.wobble) * 1.2;
+        p.y += p.vy;
+        p.rotation += p.spin;
+
+        if (p.vy > 0 && p.y > height * 0.65) {
+          p.alpha -= 0.025;
+        }
+
+        if (p.alpha <= 0 || p.y > height + 40) {
+          particles.splice(i, 1);
+          continue;
+        }
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 4, p.size, (p.size / 2) * Math.cos(p.wobble));
+        ctx.restore();
+      }
+
+      if (particles.length > 0) {
+        requestAnimationFrame(animate);
+      } else {
+        canvas.remove();
+      }
+    }
+
+    requestAnimationFrame(animate);
   }
 
   function showEpilogue() {
@@ -1871,89 +1956,18 @@
       '',
       'Nothing is left?'
     ];
+
     busy = true;
     rows = [];
     offset = 0;
+    lines.forEach((line) => rows.push(esc(line)));
     render();
 
-    // two-sided confetti: spawns from left and right edges, falls down
-    const confettiCanvas = document.createElement('canvas');
-    confettiCanvas.id = 'epilogue-confetti';
-    confettiCanvas.style.position = 'fixed';
-    confettiCanvas.style.top = '0';
-    confettiCanvas.style.left = '0';
-    confettiCanvas.style.width = '100vw';
-    confettiCanvas.style.height = '100vh';
-    confettiCanvas.style.pointerEvents = 'none';
-    confettiCanvas.style.zIndex = '50';
-    document.body.appendChild(confettiCanvas);
-    const c = confettiCanvas.getContext('2d');
-    let cw = 0, ch = 0;
-    function resize() { cw = confettiCanvas.width = window.innerWidth; ch = confettiCanvas.height = window.innerHeight; }
-    resize();
-    window.addEventListener('resize', resize);
+    launchCornerConfetti();
+    setEpilogueShown();
 
-    const colors = ['#6366f1', '#818cf8', '#c7d2fe', '#e9eaff', '#a5b4fc'];
-    const particles = [];
-    const spawnSide = () => (Math.random() < 0.5 ? 0 : cw);
-    for (let i = 0; i < 120; i++) {
-      particles.push({
-        x: spawnSide(),
-        y: Math.random() * ch,
-        vx: (Math.random() - 0.5) * 1.5,
-        vy: 1 + Math.random() * 2,
-        size: 4 + Math.random() * 6,
-        color: colors[Math.floor(Math.random() * colors.length)],
-        rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 0.1
-      });
-    }
-    let confettiFrame = null;
-    function drawConfetti() {
-      c.clearRect(0, 0, cw, ch);
-      for (const p of particles) {
-        p.x += p.vx;
-        p.y += p.vy;
-        p.rot += p.vrot;
-        if (p.y > ch) { p.y = -10; p.x = spawnSide(); }
-        if (p.x < -20) p.x = cw + 20;
-        if (p.x > cw + 20) p.x = -20;
-        c.save();
-        c.translate(p.x, p.y);
-        c.rotate(p.rot);
-        c.fillStyle = p.color;
-        c.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
-        c.restore();
-      }
-      confettiFrame = requestAnimationFrame(drawConfetti);
-    }
-    confettiFrame = requestAnimationFrame(drawConfetti);
-
-    let li = 0;
-    let ci = 0;
-    return new Promise((resolve) => {
-      const interval = setInterval(() => {
-        const line = lines[li];
-        if (ci === 0) rows.push('');
-        rows[rows.length - 1] = esc(line.slice(0, ci + 1));
-        ci++;
-        if (ci > line.length) {
-          ci = 0;
-          li++;
-          if (li >= lines.length) {
-            clearInterval(interval);
-            cancelAnimationFrame(confettiFrame);
-            confettiCanvas.remove();
-            window.removeEventListener('resize', resize);
-            busy = false;
-            write(`<span class="p">${promptText()}</span>`);
-            resolve();
-            return;
-          }
-        }
-        render();
-      }, 30);
-    });
+    busy = false;
+    write(`<span class="p">${promptText()}</span>`);
   }
 
 // output buffer
@@ -3391,11 +3405,6 @@
     }
 
     const [name, ...args] = tokenize(value);
-
-    if (epilogueUnlocked && name.toLowerCase() !== 'reboot') {
-      write(msg(epilogueReply(name)));
-      return;
-    }
 
     if (isNuke(value)) {
       setEpilogueFlag('rm-rf');
@@ -8540,7 +8549,8 @@
   }
 
   loadEpilogueFlags();
-  epilogueUnlocked = epilogueComplete();
+  loadEpilogueShown();
+  epilogueUnlocked = epilogueComplete() && !epilogueShown;
 
   const initialCommand = hashCommand();
   const eggLines = bootEggs();
