@@ -1947,11 +1947,15 @@
 
   function showEpilogue() {
     const lines = [
-      'CONGRATULATIONS',
+      'CONGRATULATIONS!',
       '',
-      'You have "completed" my website.',
+      "You've completed the website.",
       '',
-      'Nothing is left?'
+      'Well, at least the obvious parts.',
+      '',
+      "There's still plenty to discover.",
+      '',
+      'Keep looking. You never know what you might find.'
     ];
 
     busy = true;
