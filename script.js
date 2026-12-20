@@ -1879,32 +1879,32 @@
     canvas.height = height * dpr;
     ctx.scale(dpr, dpr);
 
-    const colors = ["#ff595e", "#ffca3a", "#8ac926", "#1982c4", "#6a4c93"];
+    // brand colors: indigo / violet
+    const colors = ["#6366f1", "#818cf8", "#a5b4fc", "#c7d2fe", "#e9eaff"];
     const particles = [];
 
     function spawnCorner(originX, baseAngleDeg, count) {
+      const halfSpread = 18; // tight, straight burst
       for (let i = 0; i < count; i++) {
-        const angle = ((baseAngleDeg + (Math.random() - 0.5) * 56) * Math.PI) / 180;
-        const speed = 13 + Math.random() * 14;
+        const angle = ((baseAngleDeg + (Math.random() - 0.5) * halfSpread * 2) * Math.PI) / 180;
+        const speed = 24 + Math.random() * 18; // powerful launch
 
         particles.push({
           x: originX,
           y: height,
           vx: Math.cos(angle) * speed,
           vy: -Math.sin(angle) * speed,
-          size: 7 + Math.random() * 6,
+          size: 5 + Math.random() * 5,
           color: colors[Math.floor(Math.random() * colors.length)],
           rotation: Math.random() * Math.PI * 2,
-          spin: (Math.random() - 0.5) * 0.25,
-          wobble: Math.random() * Math.PI * 2,
-          wobbleSpeed: 0.08 + Math.random() * 0.08,
+          spin: (Math.random() - 0.5) * 0.15,
           alpha: 1
         });
       }
     }
 
-    spawnCorner(0, 60, 75);      // Bottom-left aiming up-right
-    spawnCorner(width, 120, 75); // Bottom-right aiming up-left
+    spawnCorner(0, 60, 200);      // Bottom-left aiming up-right
+    spawnCorner(width, 120, 200); // Bottom-right aiming up-left
 
     function animate() {
       ctx.clearRect(0, 0, width, height);
@@ -1912,19 +1912,16 @@
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
 
-        p.vx *= 0.985;
-        p.vy = p.vy * 0.985 + 0.42;
+        // Light air resistance + gentle gravity so arcs stay high
+        p.vx *= 0.99;
+        p.vy = p.vy * 0.99 + 0.35;
 
-        p.wobble += p.wobbleSpeed;
-        p.x += p.vx + Math.cos(p.wobble) * 1.2;
+        p.x += p.vx;
         p.y += p.vy;
         p.rotation += p.spin;
+        p.alpha -= 0.012;
 
-        if (p.vy > 0 && p.y > height * 0.65) {
-          p.alpha -= 0.025;
-        }
-
-        if (p.alpha <= 0 || p.y > height + 40) {
+        if (p.alpha <= 0 || p.y > height + 60) {
           particles.splice(i, 1);
           continue;
         }
@@ -1934,7 +1931,7 @@
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rotation);
         ctx.fillStyle = p.color;
-        ctx.fillRect(-p.size / 2, -p.size / 4, p.size, (p.size / 2) * Math.cos(p.wobble));
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
         ctx.restore();
       }
 
@@ -1967,7 +1964,6 @@
     setEpilogueShown();
 
     busy = false;
-    write(`<span class="p">${promptText()}</span>`);
   }
 
 // output buffer
