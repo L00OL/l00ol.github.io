@@ -4193,33 +4193,13 @@
     canvas.className = 'matrix-screen';
     terminal.appendChild(canvas);
 
-    const chrome = createAppChrome({
-      terminal,
-      hud: () => (appIsMobile()
-        ? ['[C] indigo rain', '[C]']
-        : ['cmatrix  indigo rain', 'cmatrix']),
-      shortcuts: () => [
-        ['q / esc / ctrl+c', 'quit']
-      ],
-      desktopButtons: () => [
-        ['[ quit ]', 'quit']
-      ],
-      mobileMain: () => [
-        ['[quit]', 'quit']
-      ],
-      onAction: (action) => {
-        if (action === 'quit') stop();
-      }
-    });
-
     const ctx = canvas.getContext('2d');
     const dpr = window.devicePixelRatio || 1;
-    const titlebarH = 34;
     let width = terminal.clientWidth;
-    let height = terminal.clientHeight - titlebarH;
+    let height = terminal.clientHeight;
 
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
     ctx.scale(dpr, dpr);
@@ -4259,7 +4239,6 @@
     terminal.classList.add('matrix');
     input.disabled = true;
     input.blur();
-    chrome.render();
 
     let frame = 0;
     let stopped = false;
@@ -4270,7 +4249,6 @@
       stopped = true;
 
       cancelAnimationFrame(frame);
-      chrome.destroy();
       canvas.remove();
       terminal.classList.remove('matrix');
       input.disabled = false;
