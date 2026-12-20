@@ -48,7 +48,6 @@
     stillalive: false,
     break: false,
     'rm-rf': false,
-    dvd: false,
     cmatrix: false,
     'ls-a': false,
     konami: false
@@ -3340,7 +3339,6 @@
         return [];
       }
       startScreensaver();
-      setEpilogueFlag('dvd');
       return [];
     },
 
@@ -7750,7 +7748,10 @@
   }, { passive: true });
 
   setInterval(() => {
-    if (!saverOn && performance.now() - idleSince >= 30000) startScreensaver();
+    if (!saverOn && performance.now() - idleSince >= 30000) {
+      setEpilogueFlag('dvd');
+      startScreensaver();
+    }
   }, 1000);
 
 // narrator — the terminal comments on what you're doing
