@@ -36,6 +36,46 @@
   })();
   const assetUrl = (path) => new URL(path, SCRIPT_BASE).href;
 
+  // epilogue milestones: 8 core "you actually poked around" actions.
+  // nothing happens when the last one is triggered; the ending only shows
+  // after the page is refreshed with all flags complete (like returning to
+  // a main menu). reboot wipes the flags so you can start over.
+  const EPILOGUE_KEY = 'zerozero.epilogue';
+  const EPILOGUE_FLAGS = {
+    'help-a': false,
+    stillalive: false,
+    break: false,
+    'rm-rf': false,
+    dvd: false,
+    cmatrix: false,
+    'ls-a': false,
+    konami: false
+  };
+  let epilogueFlags = { ...EPILOGUE_FLAGS };
+  let epilogueUnlocked = false;
+
+  function loadEpilogueFlags() {
+    try {
+      const raw = localStorage.getItem(EPILOGUE_KEY);
+      if (raw) epilogueFlags = { ...EPILOGUE_FLAGS, ...JSON.parse(raw) };
+    } catch {}
+  }
+  function saveEpilogueFlags() {
+    try { localStorage.setItem(EPILOGUE_KEY, JSON.stringify(epilogueFlags)); } catch {}
+  }
+  function setEpilogueFlag(key) {
+    if (epilogueFlags[key]) return;
+    epilogueFlags[key] = true;
+    saveEpilogueFlags();
+  }
+  function epilogueComplete() {
+    return Object.values(epilogueFlags).every(Boolean);
+  }
+  function resetEpilogueFlags() {
+    epilogueFlags = { ...EPILOGUE_FLAGS };
+    saveEpilogueFlags();
+  }
+
   const ART = [
     '  ╦   ╔═╗ ╔═╗ ╔═╗ ╦',
     '  ║   ║║║ ║║║ ║ ║ ║',
@@ -1797,6 +1837,7 @@
   }
 
   function promptText() {
+    if (epilogueUnlocked) return '[END] ';
     if (cwd === HOME) return 'lol@zerozero:~$ ';
     if (cwd.startsWith(HOME + '/')) return `lol@zerozero:~${cwd.slice(HOME.length)}$ `;
     return `lol@zerozero:${cwd}$ `;
@@ -1804,6 +1845,115 @@
 
   function syncPrompt() {
     promptLabel.textContent = promptText();
+  }
+
+// epilogue: "you've done everything. there is nothing left. go touch grass."
+  const EPILOGUE_REPLIES = {
+    help: 'you already saw the credits.',
+    stillalive: 'the song is over.',
+    break: "it's already broken.",
+    rm: "there's nothing left to remove.",
+    dvd: 'the logos have stopped bouncing.',
+    cmatrix: 'the rain stopped.',
+    matrix: 'the rain stopped.',
+    ls: 'the vault is empty now.'
+  };
+
+  function epilogueReply(name) {
+    return EPILOGUE_REPLIES[name.toLowerCase()] ?? 'nothing left.';
+  }
+
+  function showEpilogue() {
+    const lines = [
+      'CONGRATULATIONS',
+      '',
+      'You have "completed" my website.',
+      '',
+      'Nothing is left?'
+    ];
+    busy = true;
+    rows = [];
+    offset = 0;
+    render();
+
+    // two-sided confetti: spawns from left and right edges, falls down
+    const confettiCanvas = document.createElement('canvas');
+    confettiCanvas.id = 'epilogue-confetti';
+    confettiCanvas.style.position = 'fixed';
+    confettiCanvas.style.top = '0';
+    confettiCanvas.style.left = '0';
+    confettiCanvas.style.width = '100vw';
+    confettiCanvas.style.height = '100vh';
+    confettiCanvas.style.pointerEvents = 'none';
+    confettiCanvas.style.zIndex = '50';
+    document.body.appendChild(confettiCanvas);
+    const c = confettiCanvas.getContext('2d');
+    let cw = 0, ch = 0;
+    function resize() { cw = confettiCanvas.width = window.innerWidth; ch = confettiCanvas.height = window.innerHeight; }
+    resize();
+    window.addEventListener('resize', resize);
+
+    const colors = ['#6366f1', '#818cf8', '#c7d2fe', '#e9eaff', '#a5b4fc'];
+    const particles = [];
+    const spawnSide = () => (Math.random() < 0.5 ? 0 : cw);
+    for (let i = 0; i < 120; i++) {
+      particles.push({
+        x: spawnSide(),
+        y: Math.random() * ch,
+        vx: (Math.random() - 0.5) * 1.5,
+        vy: 1 + Math.random() * 2,
+        size: 4 + Math.random() * 6,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.1
+      });
+    }
+    let confettiFrame = null;
+    function drawConfetti() {
+      c.clearRect(0, 0, cw, ch);
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vrot;
+        if (p.y > ch) { p.y = -10; p.x = spawnSide(); }
+        if (p.x < -20) p.x = cw + 20;
+        if (p.x > cw + 20) p.x = -20;
+        c.save();
+        c.translate(p.x, p.y);
+        c.rotate(p.rot);
+        c.fillStyle = p.color;
+        c.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+        c.restore();
+      }
+      confettiFrame = requestAnimationFrame(drawConfetti);
+    }
+    confettiFrame = requestAnimationFrame(drawConfetti);
+
+    let li = 0;
+    let ci = 0;
+    return new Promise((resolve) => {
+      const interval = setInterval(() => {
+        const line = lines[li];
+        if (ci === 0) rows.push('');
+        rows[rows.length - 1] = esc(line.slice(0, ci + 1));
+        ci++;
+        if (ci > line.length) {
+          ci = 0;
+          li++;
+          if (li >= lines.length) {
+            clearInterval(interval);
+            cancelAnimationFrame(confettiFrame);
+            confettiCanvas.remove();
+            window.removeEventListener('resize', resize);
+            busy = false;
+            write(`<span class="p">${promptText()}</span>`);
+            resolve();
+            return;
+          }
+        }
+        render();
+      }, 30);
+    });
   }
 
 // output buffer
@@ -2398,6 +2548,7 @@
         Array.isArray(args) && args.some((a) => a === '-a' || a === '--all');
 
       if (flagged) {
+        setEpilogueFlag('help-a');
         return [
           '<span class="dim">you found the other list</span>',
           '',
@@ -2488,6 +2639,7 @@
       const positional = args.filter((arg) => !arg.startsWith('-'));
       if (flags.some((flag) => !/^-a+$/.test(flag)) || positional.length > 1) return usageTip('ls');
       const all = flags.join('').includes('a');
+      if (all) setEpilogueFlag('ls-a');
       const arg = positional[0] ?? '.';
       const target = resolvePath(arg);
       const node = lookup(target);
@@ -3104,6 +3256,7 @@
     cmatrix(args) {
       if (args.length) return usageTip('cmatrix');
       matrixRain();
+      setEpilogueFlag('cmatrix');
       return [];
     },
 
@@ -3173,18 +3326,21 @@
         return [];
       }
       startScreensaver();
+      setEpilogueFlag('dvd');
       return [];
     },
 
     break(args) {
       if (args.length) return usageTip('break');
       smashWindow();
+      setEpilogueFlag('break');
       return [];
     },
 
     matrix(args) {
       if (args.length) return usageTip('matrix');
       matrixRain();
+      setEpilogueFlag('cmatrix');
       return [];
     },
 
@@ -3197,11 +3353,13 @@
     'stillalive'(args) {
       if (args.length) return usageTip('stillalive');
       stillAlive();
+      setEpilogueFlag('stillalive');
       return [];
     },
 
     reboot(args) {
       if (args.length) return usageTip('reboot');
+      resetEpilogueFlags();
       write(msg('rebooting...'));
       input.disabled = true;
       setTimeout(() => window.location.reload(), 700);
@@ -3232,12 +3390,19 @@
       write(`<span class="p">${promptText()}</span>${esc(value)}`);
     }
 
+    const [name, ...args] = tokenize(value);
+
+    if (epilogueUnlocked && name.toLowerCase() !== 'reboot') {
+      write(msg(epilogueReply(name)));
+      return;
+    }
+
     if (isNuke(value)) {
+      setEpilogueFlag('rm-rf');
       nuke();
       return;
     }
 
-    const [name, ...args] = tokenize(value);
     const command = hasOwn(COMMANDS, name.toLowerCase()) ? COMMANDS[name.toLowerCase()] : null;
 
     if (!command) {
@@ -7812,6 +7977,7 @@
 
     if (konami.join(',') === KONAMI.join(',')) {
       konami = [];
+      setEpilogueFlag('konami');
       window.location.replace('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
       return;
     }
@@ -8395,6 +8561,9 @@
     // localStorage unavailable: treat as first visit
   }
 
+  loadEpilogueFlags();
+  epilogueUnlocked = epilogueComplete();
+
   const initialCommand = hashCommand();
   const eggLines = bootEggs();
 
@@ -8433,6 +8602,8 @@
   } else if (initialCommand) {
     write(`<span class="p">${promptText()}</span>${esc(initialCommand)}`);
     setTimeout(() => execute(initialCommand, true), 1500);
+  } else if (epilogueUnlocked) {
+    showEpilogue();
   } else {
     write(`<span class="p">${promptText()}</span>help`, COMMANDS.help());
   }
